@@ -61,7 +61,8 @@ def page(request, name, **ctx):
             cache.update(at=time.time(), snap=store.snapshot(d, CFG))
         snap = cache["snap"]
         broken = d.execute("SELECT message FROM alerts WHERE kind = 'health' AND key = 'source' AND at > ? ORDER BY at DESC",
-                           (time.time() - 3600,)).fetchone()
+                           # a failure older than the last good price fetch has recovered
+                           (max(time.time() - 3600, float(store.get_meta(d, "prices", 0))),)).fetchone()
         extra = ctx.pop("load", lambda d, snap: {})(d, snap)
     age = None if snap["age"] is None else (time.time() - snap["now"] + snap["age"]) / 60
     return templates.TemplateResponse(request, name, {

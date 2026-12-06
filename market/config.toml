@@ -1,5 +1,6 @@
 # Game rules and player assumptions. Everything the maths uses lives here, not in code.
 server_id = 2302
+faction = "asmodian"         # recipes of the other faction are ignored
 world_market_listings_per_day = 10
 npc_items_paid_with_bound_kina = true
 target_margin = 0.30        # buy ceiling: input price where profit / revenue falls to this
@@ -31,7 +32,8 @@ Cooking = 44
 prices = 600
 history = 3600
 recipes = 86400
-history_pause = 1.0         # between two history requests
+history_pause = 2.0         # between two history requests
+history_per_cycle = 5       # the site answers 429 to bursts; a cycle runs every minute
 
 [alerts]
 dedupe_hours = 6

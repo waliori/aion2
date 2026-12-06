@@ -26,7 +26,7 @@ def cycle(db, cfg, now=None, fetch=source.fetch, push=alerts.push, sleep=time.sl
 
     def recipes():
         d = fetch("recipes")
-        rec, items, npc = source.parse_crafting(d)
+        rec, items, npc = source.parse_crafting(d, cfg.get("faction"))
         store.put_raw(db, "recipes", d, now)
         store.put_items(db, items)
         store.put_crafting(db, rec, npc)
@@ -46,8 +46,10 @@ def cycle(db, cfg, now=None, fetch=source.fetch, push=alerts.push, sleep=time.sl
 
     # history only for what the player makes, holds or lists
     watched = set(store.craftable(db, cfg)) | {r[0] for r in db.execute("SELECT item_id FROM inventory UNION SELECT item_id FROM listings")}
-    for item in sorted(watched):
-        if due(f"history:{item}", every["history"]) and not problems:
+    todo = [i for i in sorted(watched, key=lambda i: float(store.get_meta(db, f"history:{i}", 0)))
+            if due(f"history:{i}", every["history"])][:every.get("history_per_cycle", 5)]
+    for item in todo:
+        if not problems:
             step(f"history:{item}", every["history"],
                  lambda: store.put_obs(db, source.parse_history(fetch("history", item=item, server=server), item), now))
             sleep(every["history_pause"])

@@ -2,14 +2,17 @@
 
 The API is undocumented and unstable. Parsers check every field they read and raise SchemaError
 rather than compute on garbage; the poller turns that into a "data source broken" alert.
-The field names below follow the spec and are NOT yet verified against real responses.
+Checked against real responses on 2026-12-05 (servercompare, quotes, crafting, history).
 """
 import json
 import os
 import pathlib
+import urllib.request
 from datetime import datetime
 
 BASE = "https://a2-tracker.com"
+UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+      "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
 PATHS = {
     "servercompare": "/api.servercompare.ashx?server={server}",
     "recipes": "/api.crafting.ashx?locale=en-US",
@@ -28,8 +31,21 @@ def fetch(name, **params):
         f = pathlib.Path(d, f"{name}_{params['item']}.json" if name == "history" else f"{name}.json")
         return json.loads(f.read_text()) if f.exists() or name != "history" else {"observations": []}
     url = BASE + PATHS[name].format(**params)
-    # PLACEHOLDER: the HTTP request is yours to write. Return the decoded JSON of `url`.
-    raise NotImplementedError(f"source.fetch is not wired (GET {url})")
+    # the site answers 403 to non-browser clients: send what its own front-end sends
+    req = urllib.request.Request(url, headers={
+        "User-Agent": os.environ.get("AION2_UA", UA),
+        "Accept": "application/json, text/plain, */*",
+        "Accept-Language": "en-US,en;q=0.9",
+        "Referer": BASE + "/",
+        "Sec-Fetch-Dest": "empty",
+        "Sec-Fetch-Mode": "cors",
+        "Sec-Fetch-Site": "same-origin",
+    })
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.load(r)
+    except json.JSONDecodeError as e:
+        raise SchemaError(f"{name}: not JSON ({e})")
 
 
 def _get(d, *keys, where):
@@ -67,7 +83,9 @@ def parse_servercompare(d):
     items, obs = [], []
     for r in rows:
         i = int(_get(r, "itemId", where="servercompare item"))
-        items.append((i, _get(r, "name", where="servercompare item"), r.get("grade"), r.get("group")))
+        # the real "group" is a price summary dict across the server group, not a category
+        cat = "/".join(str(r[k]) for k in ("category", "subCategory") if isinstance(r.get(k), str)) or None
+        items.append((i, _get(r, "name", where="servercompare item"), r.get("grade"), cat))
         obs += [o for o in (_obs(i, "server", r.get("yours"), "servercompare yours"),
                             _obs(i, "world", r.get("world"), "servercompare world")) if o]
     return items, obs
@@ -88,10 +106,13 @@ def parse_history(d, item):
     return [o for o in (_obs(item, "server", q, "history") for q in _get(d, "observations", where="history")) if o]
 
 
-def parse_crafting(d):
+def parse_crafting(d, faction=None):
     """-> (recipes [dict], items [(id, name, grade, None)], npc {item: unit Kina price})"""
     recipes = []
     for r in _get(d, "recipes", where="crafting"):
+        # combo results come listed as recipes with no ingredients; every recipe is listed once per faction
+        if not r.get("ingredients") or (faction and r.get("faction") not in (None, faction)):
+            continue
         combo = r.get("combo") or {}
         recipes.append({
             "output": int(_get(r, "itemId", "outputItemId", "resultItemId", where="recipe")),
@@ -110,7 +131,7 @@ def parse_crafting(d):
     npc = {}
     for i, offers in (d.get("npcPrices") or {}).items():
         kina = [o["price"] / (o.get("bundle") or 1) for o in offers
-                if o.get("price") and "kina" in str(o.get("currency") or "kina").lower()]
+                if o.get("price") and any(k in str(o.get("currency") or "kina").lower() for k in ("kina", "gold"))]
         if kina:
             npc[int(i)] = min(kina)
     return recipes, items, npc

@@ -106,7 +106,7 @@ def test_schema_errors_are_loud():
         except source.SchemaError:
             pass
     try:
-        source.parse_crafting({"recipes": [{"profession": "Alchemy", "ingredients": []}], "items": {}})
+        source.parse_crafting({"recipes": [{"profession": "Alchemy", "ingredients": [{"itemId": 1, "quantity": 1}]}], "items": {}})
         raise AssertionError("accepted a recipe without an output")
     except source.SchemaError as e:
         assert "itemId" in str(e)

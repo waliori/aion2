@@ -10,12 +10,11 @@ docker compose up -d --build    # then open http://localhost:8788
 
 Without Docker: `uv run uvicorn app:app`. Tests: `python test_market.py` (standard library only).
 
-## The data source is not wired
+## The data source
 
-`fetch` in `source.py` is a placeholder: it raises until the HTTP request is written. Everything else
-runs around it. Until then the app shows a "data source is failing" banner and raises a health alert.
+`fetch` in `source.py` calls a2-tracker.com with browser headers (bare clients get 403; override the UA with `AION2_UA`).
 
-To try the app meanwhile, on synthetic data shaped after the spec:
+To try the app offline, on synthetic data shaped after the spec:
 
 ```sh
 python fixtures.py data/fixtures
@@ -25,15 +24,14 @@ AION2_FIXTURES=data/fixtures uv run uvicorn app:app
 The same folder accepts real saved responses: `servercompare.json`, `quotes.json`, `recipes.json`,
 `history_<itemId>.json`.
 
-The parsers in `source.py` follow the field names of the spec and have **not been checked against real
-responses**. They fail loudly (`SchemaError` naming the keys they found) rather than compute on garbage,
-so the first real run will say what to adjust.
+The parsers in `source.py` were checked against real responses on 2026-12-05. If the site changes, they
+fail loudly (`SchemaError` naming the keys they found) rather than compute on garbage.
 
 ## Files
 
 - `config.toml` — every game rule and assumption: fees, craft rates, margins, professions, poll and alert settings
 - `econ.py` — the maths, pure functions: expected items, recursive cost, sell value, profit, break-even, floor, buy ceiling, demand, cross-market
-- `source.py` — the `fetch` placeholder and the parsers that validate each response
+- `source.py` — `fetch` and the parsers that validate each response
 - `store.py` — SQLite: raw responses (7 days), price observations (30 days), profit history, player data; builds the snapshot the pages read
 - `alerts.py` — the alert rules, de-duplication and the Gotify push
 - `poll.py` — one cycle: fetch what is due (prices 10 min, history hourly per item, recipes daily), recompute, alert
