@@ -60,6 +60,39 @@ def daily_demand(obs):
     return drops / days if days > 0 else 0.0
 
 
+def probable_sales(obs):
+    """Probable sales from [(price, listings), ...] oldest first: each listing that disappears is taken as sold at the
+    lowest ask seen just before. -> (median sale price or None, number of sales). Cancellations count too."""
+    sold = []
+    for (price, n), (_, m) in zip(obs, obs[1:]):
+        if m < n and price:
+            sold += [price] * (n - m)
+    if not sold:
+        return None, 0
+    sold.sort()
+    mid = len(sold) // 2
+    return (sold[mid] if len(sold) % 2 else (sold[mid - 1] + sold[mid]) / 2), len(sold)
+
+
+def reference(game, sales, asks_median, min_sales):
+    """(reference sale price, where it comes from): the game's 28-day average when typed in, else the median of
+    probable sales when there are enough, else the median of listed prices."""
+    if game:
+        return game, "game"
+    if sales[0] is not None and sales[1] >= min_sales:
+        return sales[0], "sales"
+    return (asks_median, "asks") if asks_median else (None, None)
+
+
+def relist_price(ask, price, mine, floor):
+    """(price to relist at, under the floor?) for one of my listings, or None when nobody is under me.
+    mine: my prices for that item on that market; when the lowest ask is one of them, match it, don't undercut myself."""
+    if not ask or ask >= price:
+        return None
+    new = ask if ask in mine else ask - 1
+    return new, bool(floor) and new < floor
+
+
 def cross_market(asks, fees, threshold):
     """Items where buying on one market and relisting on the other clears the threshold.
     Untested in game: every row needs verification."""
@@ -105,6 +138,12 @@ class Market:
         opts = [(p[m] * f[k], m) for m, k in (("server", "server_sell_keep"), ("world", "world_sell_keep")) if p.get(m)]
         return max(opts, default=None)
 
+    def sell_now(self, item):
+        """Like sell, at the current lowest asks."""
+        p, f = self.buy.get(item, {}), self.cfg["fees"]
+        return max([(p[m] * f[k], m) for m, k in (("server", "server_sell_keep"), ("world", "world_sell_keep")) if p.get(m)],
+                   default=None)
+
     def econ(self, output):
         """One attempt of the recipe, or None when a price is missing."""
         r = self.recipes[output]
@@ -117,6 +156,7 @@ class Market:
         cost = sum(q * c.total for _, q, c in ins)
         npc = sum(q * c.npc for _, q, c in ins)
         revenue = n * value
+        now = self.sell_now(output)
         med = self.median[output]
         inputs = []
         for i, q, c in ins:
@@ -135,6 +175,7 @@ class Market:
             "output": output, "expected": n, "market": market, "sell_value": value,
             "median": med.get(market), "cost": cost, "npc_cost": npc, "revenue": revenue,
             "profit": revenue - cost, "profit_tradable": revenue - (cost - npc),
+            "profit_now": now and n * now[0] - cost,
             "margin": (revenue - cost) / revenue,
             "breakeven": cost / n / self.cfg["fees"]["server_sell_keep"],
             "floor": med.get(market) * self.cfg["floor_ratio"],

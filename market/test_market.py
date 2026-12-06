@@ -127,7 +127,7 @@ def run(db, now, fetch=None, sent=None):
 
 def test_full_cycle_on_fixtures():
     db, sent = fresh_db(), []
-    db.execute("INSERT INTO inventory VALUES (7, 20)")                         # Lesser Manastones in stock
+    db.execute("INSERT INTO inventory (item_id, qty) VALUES (7, 20)")          # Lesser Manastones in stock
     db.execute("INSERT INTO listings (item_id, qty, price, market) VALUES (22, 5, 19500, 'server')")
     snap, fired = run(db, NOW, sent=sent)
     by = {e["name"]: e for e in snap["rows"]}
@@ -137,7 +137,20 @@ def test_full_cycle_on_fixtures():
         assert abs(by[name]["profit"] - profit) / profit < 0.06, (name, by[name]["profit"])
         assert abs(by[name]["demand"] - sales) < 0.1 * sales, (name, by[name]["demand"])   # a restock hides that hour's sales
     assert by["Intermediate Manastone"]["profit"] < -180000                    # sell the Lessers instead
-    assert by["Superior Wind Serum"]["batch"] in (7, 8)                           # a third of ~23 a day
+    assert by["Superior Wind Serum"]["batch"] in (15, 16)                         # a third of ~23 a day, for 2 days
+    hp = by["Superior Healing Potion"]                                         # 2 days of a third of sales, minus the 5 listed
+    assert hp["stock"] == 5 and hp["batch"] == round(hp["demand"] * CFG["batch_share"] * 2 - 5)
+    assert not by["Superior Wind Serum"]["stock_first"]
+    assert not by["Superior Wind Serum"]["world_cap"]
+    db.execute("INSERT INTO obs VALUES (21, 'world', ?, 40000, 3)", (NOW + 1,))    # World Market undercuts the server
+    capped = {e["output"]: e for e in store.snapshot(db, CFG, NOW + 2)["rows"]}[21]
+    assert capped["world_cap"] and capped["market"] == "server"
+    assert abs(capped["sell_value"] - 40000 * 1.05 * CFG["fees"]["server_sell_keep"]) < 1e-6
+    db.execute("DELETE FROM obs WHERE item_id = 21 AND observed_at = ?", (NOW + 1,))
+    db.execute("INSERT INTO inventory (item_id, qty) VALUES (22, 200)")       # 200 potions: over 2 days of sales
+    db.execute("INSERT INTO inventory (item_id, qty, status) VALUES (21, 500, 'bound')")   # bound: does not count
+    again = {e["output"]: e for e in store.snapshot(db, CFG, NOW)["rows"]}
+    assert again[22]["batch"] == 0 and again[22]["stock_first"] and again[21]["stock"] == 0
     assert {snap["name"](s["item"]) for s in snap["shopping"]} == {"Aria", "Targena", "Fresh Aria", "Fresh Targena", "Spiritstone Powder"}
     assert [snap["name"](r["item"]) for r in snap["cross"]] == ["Ink"]
     kinds = {a["kind"] for a in fired}
@@ -166,15 +179,81 @@ def test_health_and_digest():
     assert {"stale", "source"} <= {a["key"] for a in stale if a["kind"] == "health"}
 
 
+def test_kinah_ledger():
+    db = fresh_db()
+    store.book(db, "other", 500, at=1)                                         # before the start: not counted
+    store.book(db, "start", 231700, at=2)
+    store.book(db, "fee", -0.02 * 5 * 49999, 22, 5, at=3)                     # listed 5 at 49,999
+    store.book(db, "sale", 0.90 * 5 * 49999, 22, 5, at=4)                     # sold: price minus the 10% tax
+    store.book(db, "npc", -1200, at=5)
+    k = store.kinah(db)
+    assert k["start"]["amount"] == 231700 and abs(k["total"]["sale"] + k["total"]["fee"] - 0.88 * 5 * 49999) < 1e-6
+    assert abs(k["balance"] - (231700 + 0.88 * 5 * 49999 - 1200)) < 1e-6 and abs(k["net"] - (k["balance"] - 231700)) < 1e-6
+
+
+def test_buy_alert_price_age_and_depth():
+    row = {"item": 5, "unit": 900, "source": "server", "ceiling": 1000, "for": 9, "under": True}
+    snap = {"age": 60, "now": 10_000, "name": str, "sold": [], "listings": [], "crafted": set(), "asks": {}, "median": {},
+            "for_sale": {}, "shopping": [{**row, "seen_at": 10_000 - 6 * 60}]}
+    buy = [a for a in alerts.evaluate(snap, CFG, {}) if a["kind"] == "buy"]
+    assert len(buy) == 1 and "seen 6 min ago" in buy[0]["message"] and buy[0]["depth"] == (5, 900)
+    old = {**snap, "shopping": [{**row, "seen_at": 10_000 - 16 * 60}]}         # over 15 min: the listing may be gone
+    assert not [a for a in alerts.evaluate(old, CFG, {}) if a["kind"] == "buy"]
+    db, sent = fresh_db(), []
+    alerts.dispatch(db, buy, CFG, 10_000, push=lambda a: sent.append(a) or True,
+                    enrich=lambda a: {**a, "message": a["message"] + " +depth"})
+    assert sent[0]["message"].endswith("+depth")
+    assert source.parse_depth({"levels": [{"price": 950, "units": 3, "listings": 1}, {"price": 900, "units": 1}]}) == (1, None)
+    assert source.parse_depth({"captured_at": None, "levels": []}) is None and source.parse_depth({"levels": [{"x": 1}]}) is None
+
+
+def test_reference_price():
+    # 10 listings at 100 -> 7 (3 sold at 100), price drops to 80 -> 5 (2 sold at 80), restock to 9 hides nothing
+    obs = [(100, 10), (100, 7), (80, 7), (80, 5), (90, 9), (90, 9)]
+    assert econ.probable_sales(obs) == (100, 5) and econ.probable_sales([(5, 1)]) == (None, 0)
+    assert econ.probable_sales([(100, 3), (120, 2)]) == (100, 1)             # sold at the ask seen just before
+    assert econ.reference(None, (100, 12), 140, 10) == (100, "sales")
+    assert econ.reference(None, (100, 5), 140, 10) == (140, "asks")           # too few sales yet
+    assert econ.reference(95, (100, 12), 140, 10) == (95, "game")             # the game's own average wins
+    assert econ.reference(None, (None, 0), None, 10) == (None, None)
+
+
+def test_reserve_for_planned_crafts():
+    r = econ.Recipe(1, ((2, 2), (3, 1)))
+    m = econ.Market({**CFG, "craft": {**CFG["craft"], "base_success": 1.0, "combo_trigger": 0}},
+                    {1: r, 2: econ.Recipe(2, ((4, 3),))}, {2: {"server": 500}, 3: {"server": 10}, 4: {"server": 1}}, {1: {"server": 2000}})
+    e = m.econ(1)
+    assert e["inputs"][0]["source"] == "craft"                                 # input 2: 3 x item 4 beats buying it
+    got = store.reserve(m, [{**e, "batch": 4}], {2: 5, 3: 100, 4: 50})         # 4 crafts need 8 of item 2, 4 of item 3
+    assert got == {2: 5, 3: 4, 4: 9}                                           # 5 held of 2, the other 3 from 9 of item 4
+
+
+def test_move_stock():
+    db = fresh_db()
+    assert store.move_stock(db, 5, 10) == 10                                   # new item
+    db.execute("UPDATE inventory SET status = 'keep' WHERE item_id = 5")
+    assert store.move_stock(db, 5, -4) == -4 and db.execute("SELECT qty, status FROM inventory").fetchone()[:] == (6, "keep")
+    assert store.move_stock(db, 5, -9) == -6                                   # never below 0: the row goes
+    assert db.execute("SELECT COUNT(*) FROM inventory").fetchone()[0] == 0
+
+
+def test_relist_price():
+    assert econ.relist_price(58888, 79994, {79994}, 50000) == (58887, False)    # undercut by a competitor
+    assert econ.relist_price(49999, 50000, {49999, 50000}, 40000) == (49999, False)  # my own cheaper stack: match it
+    assert econ.relist_price(30000, 79994, {79994}, 50000) == (29999, True)     # under the floor: hold instead
+    assert econ.relist_price(80000, 79994, {79994}, 50000) is None and econ.relist_price(None, 1, set(), 0) is None
+
+
 def test_stock_and_hold_alerts():
-    snap = {"age": 60, "name": str, "rows": [], "shopping": [], "listings": [],
-            "asks": {7: {"server": 55000}, 8: {"server": 700}}, "median": {7: {"server": 47000}, 8: {"server": 1000}},
-            "inventory": {7: 20, 8: 3}}
+    snap = {"age": 60, "name": str, "sold": [], "shopping": [], "listings": [], "crafted": {8},
+            "asks": {7: {"server": 55000}, 8: {"server": 700}, 9: {"server": 100}},
+            "median": {7: {"server": 47000}, 8: {"server": 1000}, 9: {"server": 1000}},
+            "for_sale": {7: 20, 8: 3, 9: 50}}
     got = {(a["kind"], a["key"]) for a in alerts.evaluate(snap, CFG, {})}
-    assert got == {("stock", "7"), ("hold", "8")}                              # 17% over median; under the 850 floor
+    assert got == {("stock", "7"), ("hold", "8")}       # 17% over median; 8 is crafted and under its floor, raw 9 is not watched
     rows = [{"output": 1, "name": "A", "profit": 900}, {"output": 2, "name": "B", "profit": 50}]
     hist = {1: {"avg": 500, "n": 40, "last": 520}, 2: {"avg": -30, "n": 40, "last": -10}}
-    msgs = [a["title"] for a in alerts.evaluate({**snap, "rows": rows, "inventory": {}}, CFG, hist)]
+    msgs = [a["title"] for a in alerts.evaluate({**snap, "sold": rows, "for_sale": {}}, CFG, hist)]
     assert msgs == ["A profit jumped", "B turned profitable"]
 
 

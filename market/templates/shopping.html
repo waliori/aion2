@@ -2,20 +2,22 @@
 {% block title %}Shopping list{% endblock %}
 {% block main %}
 <h1>Shopping list</h1>
-<p class="lead">Inputs of the {{ cfg.shopping_top }} most profitable recipes, crafted inputs unfolded. Buy while the price stays under the ceiling.</p>
+<p class="lead">Inputs of the {{ cfg.shopping_top }} most profitable recipes, crafted inputs unfolded. Buy while the price stays under the ceiling. Seen is the age of the price at the last poll, in red past {{ cfg.alerts.buy_max_age_minutes }} minutes: the listing may be gone, so no buy alert is sent for it.</p>
 {% if snap.shopping %}
 <div class="scroll">
 <table>
-  <thead><tr><th>Input</th><th class="num">Price now</th><th>Source</th><th class="num">Buy ceiling</th><th class="num">Room left</th><th>For</th><th></th></tr></thead>
+  <thead><tr><th>Input</th><th class="num">Price now</th><th class="num">Seen</th><th>Source</th><th class="num">Buy ceiling</th><th class="num">Room left</th><th>For</th><th></th></tr></thead>
   <tbody>
   {% for s in snap.shopping %}
   <tr>
-    <td><a href="/item/{{ s.item }}">{{ name(s.item) }}</a></td>
+    <td><a href="/item/{{ s.item }}">{{ icon(s.item) }}{{ name(s.item) }}</a></td>
     <td class="num">{{ s.unit|k }}</td>
+    {% set age = s.seen_at and (snap.now - s.seen_at) / 60 %}
+    <td class="num{% if age is not none and age > cfg.alerts.buy_max_age_minutes %} loss{% endif %}">{% if s.source == "npc" %}·{% elif age is none %}n/a{% else %}{{ age|k }} min ago{% endif %}</td>
     <td><span class="tag">{{ s.source }}</span></td>
     <td class="num">{{ s.ceiling|k }}</td>
     <td class="num{% if not s.under %} loss{% endif %}">{{ (s.ceiling - s.unit)|k }}</td>
-    <td><a href="/item/{{ s["for"] }}">{{ name(s["for"]) }}</a></td>
+    <td><a href="/item/{{ s["for"] }}">{{ icon(s["for"]) }}{{ name(s["for"]) }}</a></td>
     <td>{% if s.under %}<span class="tag go">buy</span>{% else %}<span class="tag">wait</span>{% endif %}</td>
   </tr>
   {% endfor %}

@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% block title %}{{ name(item) }}{% endblock %}
 {% block main %}
-<h1>{{ name(item) }}</h1>
+<h1>{{ icon(item) }}{{ name(item) }}</h1>
 <dl class="stats">
-  <div><dt>7-day median</dt><dd>{{ median|k }}</dd></div>
+  <div><dt>Reference ({{ src or "n/a" }})</dt><dd>{{ median|k }}</dd></div>
   <div><dt>Ask now, server</dt><dd>{{ ask.get("server")|k }}</dd></div>
   <div><dt>Ask now, World</dt><dd>{{ ask.get("world")|k }}</dd></div>
   <div><dt>Floor, don’t list under</dt><dd>{{ floor|k }}</dd></div>
@@ -24,7 +24,7 @@
   </svg>
   <figcaption>
     <span><i class="sw price"></i>Lowest ask</span>
-    <span><i class="sw ref"></i>Median {{ median|k }}</span>
+    <span><i class="sw ref"></i>Reference {{ median|k }}</span>
     <span><i class="sw floor"></i>Floor {{ floor|k }}</span>
     <span>Gridlines at {% for y, v in chart.grid %}{{ v|k }}{{ ", " if not loop.last }}{% endfor %}; the axis does not start at zero.</span>
   </figcaption>
@@ -42,7 +42,7 @@
   <tbody>
   {% for i in e.inputs %}
   <tr>
-    <td><a href="/item/{{ i.item }}">{{ name(i.item) }}</a></td>
+    <td><a href="/item/{{ i.item }}">{{ icon(i.item) }}{{ name(i.item) }}</a></td>
     <td class="num">{{ i.qty }}</td>
     <td class="num">{{ i.unit|k }}</td>
     <td><span class="tag">{{ i.source }}</span></td>

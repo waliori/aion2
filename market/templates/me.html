@@ -11,16 +11,40 @@
 <form method="post" action="/me/inventory">
   <label>Item <input name="item" list="items" required autocomplete="off"></label>
   <label>Quantity <input name="qty" type="number" min="0" required inputmode="numeric" autocomplete="off"></label>
+  <label>Status <select name="status"><option value="sell">For sale</option><option value="keep">Keep</option><option value="bound">Bound</option></select></label>
   <button type="submit">Set quantity</button>
 </form>
 {% if snap.inventory %}
 <table>
-  <thead><tr><th>Item</th><th class="num">Held</th><th class="num">Ask now</th><th class="num">7-day median</th></tr></thead>
+  <thead><tr><th>Item</th><th class="num">Held</th><th class="num">Ask now</th><th class="num">Reference</th><th>Status</th></tr></thead>
   <tbody>{% for i, q in snap.inventory.items() %}
-  <tr><td><a href="/item/{{ i }}">{{ name(i) }}</a></td><td class="num">{{ q }}</td><td class="num">{{ snap.asks.get(i, {}).get("server")|k }}</td><td class="num">{{ snap.median.get(i, {}).get("server")|k }}</td></tr>
+  <tr><td><a href="/item/{{ i }}">{{ icon(i) }}{{ name(i) }}</a></td>
+      <td class="num"><input form="inv-{{ i }}" name="qty" type="number" min="0" value="{{ q }}" required inputmode="numeric" class="qty" aria-label="Quantity of {{ name(i) }}"></td><td class="num">{{ snap.asks.get(i, {}).get("server")|k }}</td><td class="num">{{ snap.median.get(i, {}).get("server")|k }}</td>
+      <td><form method="post" action="/me/inventory/{{ i }}" id="inv-{{ i }}" class="row-actions"><select name="status" aria-label="Status of {{ name(i) }}">{% for v, label in (("sell", "For sale"), ("keep", "Keep"), ("bound", "Bound")) %}<option value="{{ v }}"{% if snap.status[i] == v %} selected{% endif %}>{{ label }}</option>{% endfor %}</select><button type="submit" class="quiet">Save</button></form></td></tr>
   {% endfor %}</tbody>
 </table>
+<p class="note">For sale: watched for a good moment to sell, offered on <a href="/slots">Slots</a> and counted as stock against the batch. Keep and Bound are never offered or alerted on, but still feed your crafts. Change a quantity or a status in the table and Save that row; a quantity of 0 removes the item.</p>
 {% else %}<p class="note">Nothing held. Items you add are watched for a good moment to sell; a quantity of 0 removes one.</p>{% endif %}
+</section>
+
+<section>
+<h2>Game 28-day averages</h2>
+<form method="post" action="/me/game-avg">
+  <label>Item <input name="item" list="items" required autocomplete="off"></label>
+  <label>28-day average <input name="price" type="number" min="0" required inputmode="numeric" autocomplete="off"></label>
+  <label>Market <select name="market"><option value="server">Server</option><option value="world">World</option></select></label>
+  <button type="submit">Save</button>
+</form>
+<p class="note">The average sale price the game shows for an item, the only real sale price there is. It replaces the estimates for that item until you change it; 0 removes it.</p>
+{% if snap.game %}
+<table>
+  <thead><tr><th>Item</th><th>Market</th><th class="num">Game 28-day average</th><th class="num">Probable sales median</th><th class="num">Listed median</th></tr></thead>
+  <tbody>{% for i, by in snap.game.items() %}{% for m, p in by.items() %}
+  <tr><td><a href="/item/{{ i }}">{{ icon(i) }}{{ name(i) }}</a></td><td><span class="tag">{{ m }}</span></td><td class="num"><b>{{ p|k }}</b></td>
+      <td class="num">{{ snap.sales.get(i, {}).get(m, (none, 0))[0]|k }}</td><td class="num">{{ snap.ask_median.get(i, {}).get(m)|k }}</td></tr>
+  {% endfor %}{% endfor %}</tbody>
+</table>
+{% endif %}
 </section>
 
 <section>
@@ -30,15 +54,21 @@
   <label>Quantity <input name="qty" type="number" min="1" required inputmode="numeric" autocomplete="off"></label>
   <label>Price each <input name="price" type="number" min="1" required inputmode="numeric" autocomplete="off"></label>
   <label>Market <select name="market"><option value="server">Server</option><option value="world">World</option></select></label>
+  <label class="check"><input type="checkbox" name="take" value="1" checked> Take from my inventory</label>
   <button type="submit">Add listing</button>
 </form>
+<p class="note">Adding a listing books its {{ "%.0f"|format(cfg.fees.registration_fee * 100) }}% registration fee on the <a href="/kinah">Kinah</a> page. With Take from my inventory ticked, the listed units leave your inventory, so nothing is counted twice. Sold books the price minus the tax, for all or part of the stack. Cancelled puts the units back in your inventory and books nothing: the fee is already gone.</p>
 {% if snap.listings %}
 <table>
-  <thead><tr><th>Item</th><th class="num">Quantity</th><th class="num">My price</th><th>Market</th><th class="num">Lowest ask now</th><th></th></tr></thead>
+  <thead><tr><th>Item</th><th class="num">Quantity</th><th class="num">My price</th><th>Market</th><th class="num">Lowest ask now</th><th class="num">Relist at</th><th></th></tr></thead>
   <tbody>{% for l in snap.listings %}
-  <tr><td><a href="/item/{{ l.item_id }}">{{ name(l.item_id) }}</a></td><td class="num">{{ l.qty }}</td><td class="num">{{ l.price|k }}</td><td><span class="tag">{{ l.market }}</span></td>
-      <td class="num">{{ snap.asks.get(l.item_id, {}).get(l.market)|k }}</td>
-      <td><form method="post" action="/me/listing/{{ l.id }}/delete"><button type="submit" class="quiet">Sold or cancelled</button></form></td></tr>
+  <tr><td><a href="/item/{{ l.item_id }}">{{ icon(l.item_id) }}{{ name(l.item_id) }}</a></td><td class="num">{{ l.qty }}</td><td class="num">{{ l.price|k }}</td><td><span class="tag">{{ l.market }}</span></td>
+      <td class="num">{{ l.ask|k }}</td>
+      <td class="num">{% if l.relist %}{% if l.relist[1] %}<span class="loss" title="Under the floor: hold rather than follow">{{ l.relist[0]|k }}, under floor</span>{% else %}<b>{{ l.relist[0]|k }}</b>{% endif %}{% else %}·{% endif %}</td>
+      <td><div class="row-actions">
+        <form method="post" action="/me/listing/{{ l.id }}/sold" data-confirm="Sold: {qty} × {{ name(l.item_id) }} at {{ l.price|k }} on {{ l.market }}?" data-confirm-label="Mark sold"><input name="qty" type="number" min="1" max="{{ l.qty }}" value="{{ l.qty }}" aria-label="Quantity sold" class="qty"><button type="submit">Sold</button></form>
+        <form method="post" action="/me/listing/{{ l.id }}/delete" data-confirm="Cancel {{ l.qty }} × {{ name(l.item_id) }} at {{ l.price|k }} on {{ l.market }}? They go back to your inventory; the listing fee is not refunded." data-confirm-label="Cancel listing"><button type="submit" class="quiet">Cancelled</button></form>
+      </div></td></tr>
   {% endfor %}</tbody>
 </table>
 {% else %}<p class="note">No listing. Add yours to be told when a competitor undercuts you above the floor.</p>{% endif %}

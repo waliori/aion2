@@ -30,22 +30,52 @@ def fetch(name, **params):
     if d := os.environ.get("AION2_FIXTURES"):       # read saved responses from a folder instead
         f = pathlib.Path(d, f"{name}_{params['item']}.json" if name == "history" else f"{name}.json")
         return json.loads(f.read_text()) if f.exists() or name != "history" else {"observations": []}
-    url = BASE + PATHS[name].format(**params)
-    # the site answers 403 to non-browser clients: send what its own front-end sends
-    req = urllib.request.Request(url, headers={
-        "User-Agent": os.environ.get("AION2_UA", UA),
-        "Accept": "application/json, text/plain, */*",
-        "Accept-Language": "en-US,en;q=0.9",
-        "Referer": BASE + "/",
-        "Sec-Fetch-Dest": "empty",
-        "Sec-Fetch-Mode": "cors",
-        "Sec-Fetch-Site": "same-origin",
-    })
     try:
-        with urllib.request.urlopen(req, timeout=30) as r:
-            return json.load(r)
+        return json.loads(_get_url(BASE + PATHS[name].format(**params), "application/json, text/plain, */*", "empty"))
     except json.JSONDecodeError as e:
         raise SchemaError(f"{name}: not JSON ({e})")
+
+
+EXCHANGE = "https://aion2.exchange/api"
+
+
+def fetch_depth(item, server):
+    """(units, listings) offered at the lowest price on aion2.exchange, or None when it has no depth for the item.
+    The level fields are guessed (no live data to check them yet): anything unexpected reads as no depth."""
+    return parse_depth(json.loads(_get_url(f"{EXCHANGE}/items/{int(item)}/depth/ladder?server={int(server)}",
+                                            "application/json", "empty")))
+
+
+def parse_depth(d):
+    levels = [l for l in d.get("levels") or [] if isinstance(l, dict)]
+    price = lambda l: next((l[k] for k in ("price", "unit_price", "price_per_unit") if isinstance(l.get(k), (int, float, str))), None)
+    try:
+        low = min((l for l in levels if price(l) is not None), key=lambda l: float(price(l)))
+    except ValueError:
+        return None
+    units = next((low[k] for k in ("units", "quantity", "qty", "count") if low.get(k) is not None), None)
+    return None if units is None else (int(units), low.get("listings"))
+
+
+def fetch_icon(path):
+    """The bytes of one item icon; path as the API gives it (/assets/...)."""
+    return _get_url(BASE + path, "image/avif,image/webp,image/*,*/*;q=0.8", "image")
+
+
+def _get_url(url, accept, dest):
+    # the site answers 403 to non-browser clients: send what a browser on the site sends
+    site = url.split("/", 3)[2]
+    req = urllib.request.Request(url, headers={
+        "User-Agent": os.environ.get("AION2_UA", UA),
+        "Accept": accept,
+        "Accept-Language": "en-US,en;q=0.9",
+        "Referer": f"https://{site}/",
+        "Sec-Fetch-Dest": dest,
+        "Sec-Fetch-Mode": "cors" if dest == "empty" else "no-cors",
+        "Sec-Fetch-Site": "same-origin",
+    })
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return r.read()
 
 
 def _get(d, *keys, where):
@@ -76,7 +106,7 @@ def _obs(item, market, q, where):
 
 
 def parse_servercompare(d):
-    """-> (items [(id, name, grade, group)], observations)"""
+    """-> (items [(id, name, grade, category, icon path)], observations)"""
     rows = d if isinstance(d, list) else _get(d, "items", where="servercompare")
     if not rows:
         raise SchemaError("servercompare: no items")
@@ -85,7 +115,7 @@ def parse_servercompare(d):
         i = int(_get(r, "itemId", where="servercompare item"))
         # the real "group" is a price summary dict across the server group, not a category
         cat = "/".join(str(r[k]) for k in ("category", "subCategory") if isinstance(r.get(k), str)) or None
-        items.append((i, _get(r, "name", where="servercompare item"), r.get("grade"), cat))
+        items.append((i, _get(r, "name", where="servercompare item"), r.get("grade"), cat, r.get("icon")))
         obs += [o for o in (_obs(i, "server", r.get("yours"), "servercompare yours"),
                             _obs(i, "world", r.get("world"), "servercompare world")) if o]
     return items, obs
@@ -107,7 +137,7 @@ def parse_history(d, item):
 
 
 def parse_crafting(d, faction=None):
-    """-> (recipes [dict], items [(id, name, grade, None)], npc {item: unit Kina price})"""
+    """-> (recipes [dict], items [(id, name, grade, None, icon path)], npc {item: unit Kina price})"""
     recipes = []
     for r in _get(d, "recipes", where="crafting"):
         # combo results come listed as recipes with no ingredients; every recipe is listed once per faction
@@ -126,7 +156,7 @@ def parse_crafting(d, faction=None):
     if not recipes:
         raise SchemaError("crafting: no recipes")
     items = [(int(i), v if isinstance(v, str) else _get(v, "name", where="crafting items"),
-              None if isinstance(v, str) else v.get("grade"), None)
+              None if isinstance(v, str) else v.get("grade"), None, None if isinstance(v, str) else v.get("icon"))
              for i, v in _get(d, "items", where="crafting").items()]
     npc = {}
     for i, offers in (d.get("npcPrices") or {}).items():

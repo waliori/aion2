@@ -15,7 +15,7 @@
   <div class="container">
     <a class="brand" href="/" aria-label="Aion 2 market, recipes">Market</a>
     <nav aria-label="Pages">
-      {% for href, label in (("/", "Recipes"), ("/shopping", "Shopping list"), ("/cross", "Cross-market"), ("/alerts", "Alerts"), ("/me", "My data")) %}
+      {% for href, label in (("/", "Recipes"), ("/shopping", "Shopping list"), ("/cross", "Cross-market"), ("/slots", "Slots"), ("/kinah", "Kinah"), ("/alerts", "Alerts"), ("/me", "My data")) %}
       <a href="{{ href }}"{% if path == href %} aria-current="page"{% endif %}>{{ label }}</a>
       {% endfor %}
     </nav>
@@ -32,5 +32,24 @@
   {% endif %}
   {% block main %}{% endblock %}
 </main>
+<dialog id="confirm" aria-labelledby="confirm-text">
+  <form method="dialog">
+    <p id="confirm-text"></p>
+    <div class="actions"><button value="" class="quiet">Go back</button><button value="ok" autofocus></button></div>
+  </form>
+</dialog>
+<script>
+// forms with data-confirm ask first, in the page's own dialog; {qty} is filled from the form's qty field
+document.addEventListener('submit', e => {
+  const f = e.target, d = document.getElementById('confirm')
+  if (!f.dataset.confirm || f.dataset.confirmed) return
+  e.preventDefault()
+  d.querySelector('p').textContent = f.dataset.confirm.replace('{qty}', f.qty ? f.qty.value : '')
+  d.querySelector('[value=ok]').textContent = f.dataset.confirmLabel || 'Confirm'
+  d.returnValue = ''
+  d.onclose = () => { if (d.returnValue === 'ok') { f.dataset.confirmed = 1; f.requestSubmit() } }
+  d.showModal()
+})
+</script>
 </body>
 </html>

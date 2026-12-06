@@ -5,6 +5,7 @@ import logging
 import os
 import pathlib
 import time
+import urllib.parse
 from datetime import datetime
 from typing import Annotated
 
@@ -12,14 +13,18 @@ from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from markupsafe import Markup
 
 import econ
 import poll
+import source
 import store
 
 HERE = pathlib.Path(__file__).parent
 CFG = econ.load_config()
 DB = os.environ.get("AION2_DB", str(HERE / "data" / "market.db"))
+ICONS = pathlib.Path(DB).parent / "icons"
+ICONS.mkdir(parents=True, exist_ok=True)
 log = logging.getLogger("market")
 cache = {"at": 0.0, "snap": None}   # ponytail: one snapshot shared by all pages, rebuilt each cycle and after a form
 
@@ -31,7 +36,7 @@ def db():
 
 def run_cycle():
     with db() as d:
-        cache.update(at=time.time(), snap=poll.cycle(d, CFG)[0])
+        cache.update(at=time.time(), snap=poll.cycle(d, CFG, icons=ICONS, depth=source.fetch_depth)[0])
 
 
 @contextlib.asynccontextmanager
@@ -50,8 +55,11 @@ async def lifespan(app):
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None)
 app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
+app.mount("/icons", StaticFiles(directory=ICONS), name="icons")
 templates = Jinja2Templates(directory=HERE / "templates")
 templates.env.filters["k"] = lambda x: "n/a" if x is None else f"{x:,.0f}"
+templates.env.globals["icon"] = lambda i: Markup(f'<img class="icon" src="/icons/{int(i)}.webp" alt="" width="28" height="28" loading="lazy">') \
+    if (ICONS / f"{int(i)}.webp").exists() else ""
 templates.env.filters["when"] = lambda t: datetime.fromtimestamp(t).strftime("%b %d, %H:%M")
 
 
@@ -73,7 +81,21 @@ def page(request, name, **ctx):
 @app.get("/")
 def recipes(request: Request):
     return page(request, "recipes.html", load=lambda d, snap: {
-        "top": max([e["profit"] for e in snap["rows"] if e["profit"] > 0], default=1)})
+        "top": max([e["profit_day"] for e in snap["ranked"]], default=0) or 1})
+
+
+@app.post("/settings/odyle")
+def set_odyle(on: Annotated[int, Form(ge=0, le=1)]):
+    with db() as d:
+        store.set_meta(d, "use_odyle", on)
+        d.commit()
+        cache.update(at=time.time(), snap=store.snapshot(d, CFG))
+    return RedirectResponse("/", 303)
+
+
+@app.get("/slots")
+def slots(request: Request):
+    return page(request, "slots.html")
 
 
 def chart(rows, median, floor, w=720, h=200):
@@ -98,6 +120,7 @@ def item(request: Request, item: int):
         med = snap["median"].get(item, {}).get("server")
         floor = med and med * CFG["floor_ratio"]
         return {"item": item, "e": snap["by_output"].get(item), "median": med, "floor": floor,
+                "src": snap["src"].get(item, {}).get("server"),
                 "ask": snap["asks"].get(item, {}), "chart": chart(snap["series"].get((item, "server"), []), med, floor)}
     return page(request, "item.html", load=load)
 
@@ -113,9 +136,49 @@ def cross(request: Request):
 
 
 @app.get("/alerts")
-def alert_log(request: Request):
-    return page(request, "alerts.html", load=lambda d, snap: {
-        "log": d.execute("SELECT * FROM alerts ORDER BY at DESC LIMIT 200").fetchall()})
+def alert_log(request: Request, q: str = "", kind: str = ""):
+    def load(d, snap):
+        where, args = alert_filter(q, kind)
+        return {"log": d.execute(f"SELECT * FROM alerts WHERE {where} ORDER BY at DESC LIMIT 200", args).fetchall(),
+                "shown": d.execute(f"SELECT COUNT(*) FROM alerts WHERE {where}", args).fetchone()[0],
+                "kinds": [r[0] for r in d.execute("SELECT DISTINCT kind FROM alerts WHERE hidden = 0 ORDER BY kind")],
+                "q": q, "kind": kind}
+    return page(request, "alerts.html", load=load)
+
+
+def alert_filter(q, kind):
+    """SQL for the alerts a search shows: words in the title or detail, one kind or all; deleted ones never."""
+    where, args = ["hidden = 0"], []
+    for word in q.split():
+        where.append("(title LIKE ? OR message LIKE ?)")
+        args += [f"%{word}%"] * 2
+    if kind:
+        where.append("kind = ?")
+        args.append(kind)
+    return " AND ".join(where), args
+
+
+def back_to_alerts(q, kind):
+    return RedirectResponse("/alerts?" + urllib.parse.urlencode({k: v for k, v in (("q", q), ("kind", kind)) if v}), 303)
+
+
+# deleting hides: the row stays, so the de-dup window still keeps the same condition from firing again
+@app.post("/alerts/{alert}/delete")
+def delete_alert(alert: int, q: Annotated[str, Form()] = "", kind: Annotated[str, Form()] = ""):
+    with db() as d:
+        d.execute("UPDATE alerts SET hidden = 1 WHERE id = ?", (alert,))
+        d.commit()
+    return back_to_alerts(q, kind)
+
+
+@app.post("/alerts/delete")
+def delete_alerts(q: Annotated[str, Form()] = "", kind: Annotated[str, Form()] = ""):
+    """Every alert the current search shows, not only the first page."""
+    where, args = alert_filter(q, kind)
+    with db() as d:
+        d.execute(f"UPDATE alerts SET hidden = 1 WHERE {where}", args)
+        d.commit()
+    return back_to_alerts(q, kind)
 
 
 @app.get("/me")
@@ -141,21 +204,115 @@ def change(sql, args=(), item=None):
 Count = Annotated[int, Form(ge=0)]
 
 
+Status = Annotated[str, Form(pattern="^(sell|keep|bound)$")]
+
+
 @app.post("/me/inventory")
-def set_inventory(item: Annotated[str, Form()], qty: Count):
-    return change("INSERT OR REPLACE INTO inventory VALUES (?, ?)" if qty else "DELETE FROM inventory WHERE item_id = ? AND ? = 0",
-                  (qty,), item)
+def set_inventory(item: Annotated[str, Form()], qty: Count, status: Status = "sell"):
+    """A quantity of 0 removes the item; a new quantity keeps the status already set unless one is given."""
+    if not qty:
+        return change("DELETE FROM inventory WHERE item_id = ?", (), item)
+    return change("""INSERT INTO inventory (item_id, qty, status) VALUES (?, ?, ?)
+                     ON CONFLICT (item_id) DO UPDATE SET qty = excluded.qty, status = excluded.status""", (qty, status), item)
+
+
+@app.post("/me/inventory/{item}")
+def update_inventory(item: int, qty: Count, status: Status):
+    """One row of the inventory table: its quantity and status; 0 removes it."""
+    if not qty:
+        return change("DELETE FROM inventory WHERE item_id = ?", (item,))
+    return change("UPDATE inventory SET qty = ?, status = ? WHERE item_id = ?", (qty, status, item))
 
 
 @app.post("/me/listing")
 def add_listing(item: Annotated[str, Form()], qty: Annotated[int, Form(ge=1)], price: Annotated[float, Form(gt=0)],
-                market: Annotated[str, Form(pattern="^(server|world)$")]):
-    return change("INSERT INTO listings (item_id, qty, price, market) VALUES (?, ?, ?, ?)", (qty, price, market), item)
+                market: Annotated[str, Form(pattern="^(server|world)$")], fee_paid: Annotated[int, Form()] = 1,
+                take: Annotated[int, Form()] = 0):
+    """take: the listed units leave the inventory (an unticked box sends nothing, so 0 is the default)."""
+    with db() as d:
+        row = d.execute("SELECT item_id FROM items WHERE name = ? COLLATE NOCASE", (item.strip(),)).fetchone()
+        if not row:
+            return RedirectResponse(f"/me?error=Unknown item: {item}", 303)
+        d.execute("INSERT INTO listings (item_id, qty, price, market) VALUES (?, ?, ?, ?)", (row[0], qty, price, market))
+        if take:
+            store.move_stock(d, row[0], -qty)
+        if fee_paid:
+            store.book(d, "fee", -qty * price * CFG["fees"]["registration_fee"], row[0], qty, f"listed on {market}")
+        return done(d)
+
+
+def done(d, to="/me"):
+    d.commit()
+    cache.update(at=time.time(), snap=store.snapshot(d, CFG))
+    return RedirectResponse(to, 303)
+
+
+@app.post("/me/game-avg")
+def set_game_avg(item: Annotated[str, Form()], price: Annotated[float, Form(ge=0)],
+                 market: Annotated[str, Form(pattern="^(server|world)$")]):
+    """The game's own 28-day average sale price; 0 removes it."""
+    if price:
+        return change("INSERT OR REPLACE INTO game_avg VALUES (?, ?, ?, ?)", (market, price, time.time()), item)
+    return change("DELETE FROM game_avg WHERE item_id = ? AND market = ?", (market,), item)
+
+
+@app.post("/me/listing/{listing}/sold")
+def sold(listing: int, qty: Annotated[int, Form(ge=1)]):
+    """The sale pays the price minus the tax; the registration fee was booked when listing."""
+    with db() as d:
+        l = d.execute("SELECT * FROM listings WHERE id = ?", (listing,)).fetchone()
+        if not l:
+            return RedirectResponse("/me", 303)
+        qty = min(qty, l["qty"])
+        f = CFG["fees"]
+        keep = f[f"{l['market']}_sell_keep"] + f["registration_fee"]
+        store.book(d, "sale", qty * l["price"] * keep, l["item_id"], qty, f"sold on {l['market']} at {l['price']:,.0f}")
+        if qty < l["qty"]:
+            d.execute("UPDATE listings SET qty = qty - ? WHERE id = ?", (qty, listing))
+        else:
+            d.execute("DELETE FROM listings WHERE id = ?", (listing,))
+        return done(d)
 
 
 @app.post("/me/listing/{listing}/delete")
-def delete_listing(listing: int):
-    return change("DELETE FROM listings WHERE id = ?", (listing,))
+def cancel_listing(listing: int):
+    """Cancelled: the units come back to the inventory; the registration fee is not refunded."""
+    with db() as d:
+        l = d.execute("SELECT * FROM listings WHERE id = ?", (listing,)).fetchone()
+        if l:
+            store.move_stock(d, l["item_id"], l["qty"])
+            d.execute("DELETE FROM listings WHERE id = ?", (listing,))
+        return done(d)
+
+
+@app.get("/kinah")
+def kinah_page(request: Request, error: str = ""):
+    return page(request, "kinah.html", error=error, load=lambda d, snap: {"k": store.kinah(d), "kinds": store.LEDGER_KINDS,
+                "names": [r[0] for r in d.execute("SELECT name FROM items ORDER BY name")]})
+
+
+@app.post("/kinah")
+def add_entry(kind: Annotated[str, Form()], amount: Annotated[float, Form(ge=0)], item: Annotated[str, Form()] = "",
+              qty: Annotated[int | None, Form(ge=1)] = None, note: Annotated[str, Form(max_length=200)] = ""):
+    """Amounts are typed positive; what goes out (buy, npc, fee) is stored negative."""
+    if kind not in store.LEDGER_KINDS:
+        raise HTTPException(400, "Unknown kind")
+    with db() as d:
+        i = None
+        if item.strip():
+            row = d.execute("SELECT item_id FROM items WHERE name = ? COLLATE NOCASE", (item.strip(),)).fetchone()
+            if not row:
+                return RedirectResponse(f"/kinah?error=Unknown item: {item}", 303)
+            i = row[0]
+        store.book(d, kind, -amount if kind in ("buy", "npc", "fee") else amount, i, qty, note.strip())
+        return done(d, "/kinah")
+
+
+@app.post("/kinah/{entry}/delete")
+def delete_entry(entry: int):
+    with db() as d:
+        d.execute("DELETE FROM ledger WHERE id = ?", (entry,))
+        return done(d, "/kinah")
 
 
 @app.post("/me/craft")

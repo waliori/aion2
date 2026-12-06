@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Kinah{% endblock %}
+{% block main %}
+<h1>Kinah</h1>
+<p class="lead">What came in and went out since the starting balance. Sales and listing fees are booked from <a href="/me">My data</a>; add the rest here.</p>
+{% if error %}<p class="banner" role="alert">{{ error }}</p>{% endif %}
+<dl class="stats">
+  <div><dt>Balance</dt><dd>{{ k.balance|k }}</dd></div>
+  <div><dt>Started with</dt><dd>{{ k.start.amount|k if k.start else "n/a" }}</dd></div>
+  <div><dt>Net since</dt><dd class="{{ 'loss' if k.net < 0 }}">{{ "{:+,.0f}".format(k.net) if k.start else (k.net|k) }}</dd></div>
+  <div><dt>Sold</dt><dd>{{ k.total.sale|k }}</dd></div>
+  <div><dt>Listing fees</dt><dd>{{ k.total.fee|k }}</dd></div>
+  <div><dt>Bought</dt><dd>{{ k.total.buy|k }}</dd></div>
+  <div><dt>NPC</dt><dd>{{ k.total.npc|k }}</dd></div>
+</dl>
+{% if not k.start %}<p class="note">No starting balance yet: add a <strong>start</strong> entry with the Kinah you hold now. A new start entry resets the count from that moment.</p>{% endif %}
+
+<section>
+<h2>Add an entry</h2>
+<datalist id="items">{% for n in names %}<option value="{{ n }}">{% endfor %}</datalist>
+<form method="post" action="/kinah">
+  <label>Kind <select name="kind">{% for kd in kinds %}<option value="{{ kd }}">{{ kd }}</option>{% endfor %}</select></label>
+  <label>Kinah <input name="amount" type="number" min="0" step="1" required inputmode="numeric" autocomplete="off"></label>
+  <label>Item <input name="item" list="items" autocomplete="off"></label>
+  <label>Quantity <input name="qty" type="number" min="1" inputmode="numeric" autocomplete="off"></label>
+  <label>Note <input name="note" maxlength="200" autocomplete="off"></label>
+  <button type="submit">Add</button>
+</form>
+<p class="note">Type amounts positive: buy, npc and fee are taken out, start, sale and other are added (for a loss under other, add it as fee).</p>
+</section>
+
+<section>
+<h2>Ledger</h2>
+{% if k.rows %}
+<table>
+  <thead><tr><th>When</th><th>Kind</th><th>Item</th><th class="num">Quantity</th><th class="num">Kinah</th><th>Note</th><th></th></tr></thead>
+  <tbody>{% for r in k.rows %}
+  <tr><td>{{ r.at|when }}</td><td><span class="tag">{{ r.kind }}</span></td>
+      <td>{% if r.item_id %}<a href="/item/{{ r.item_id }}">{{ icon(r.item_id) }}{{ name(r.item_id) }}</a>{% endif %}</td>
+      <td class="num">{{ r.qty or "" }}</td><td class="num{{ ' loss' if r.amount < 0 }}">{{ "{:+,.0f}".format(r.amount) }}</td><td>{{ r.note }}</td>
+      <td><form method="post" action="/kinah/{{ r.id }}/delete" data-confirm="Remove this {{ r.kind }} entry of {{ "{:+,.0f}".format(r.amount) }} Kinah?" data-confirm-label="Remove"><button type="submit" class="quiet">Remove</button></form></td></tr>
+  {% endfor %}</tbody>
+</table>
+{% else %}<p class="note">Nothing booked yet.</p>{% endif %}
+</section>
+{% endblock %}

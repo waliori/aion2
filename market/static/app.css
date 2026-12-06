@@ -90,3 +90,29 @@ button.quiet:hover { color: var(--color-ink); background: none; }
   input, select, button { min-height: 44px; font-size: var(--text-md); }
 }
 table.wrap td { vertical-align: top; }
+
+/* item pictures from a2-tracker, beside names */
+.icon { display: inline-block; vertical-align: middle; margin-right: var(--space-xs); border-radius: 4px; background: var(--color-paper-3); object-fit: contain; }
+h1 .icon { width: 48px; height: 48px; margin-right: var(--space-sm); }
+
+/* Odyle switch on the recipes page */
+.switch { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); margin-top: var(--space-md); font-size: var(--text-sm); color: var(--color-ink-2); }
+.tag.warn { margin-left: var(--space-xs); background: var(--color-accent-soft); color: var(--color-ink); }
+
+/* listing row: sold (with quantity) and cancelled */
+.row-actions { display: flex; align-items: center; gap: var(--space-xs); }
+.row-actions form { flex-wrap: nowrap; gap: var(--space-2xs); }
+.row-actions input.qty { width: 7ch; min-height: 28px; }
+.row-actions button { min-height: 28px; }
+
+/* confirmation dialog (native <dialog>) */
+dialog#confirm { max-width: min(44ch, 92vw); padding: var(--space-lg); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); background: var(--color-paper-2); color: var(--color-ink); }
+dialog#confirm::backdrop { background: rgb(0 0 0 / 0.55); }
+dialog#confirm p { margin: 0 0 var(--space-md); }
+dialog#confirm .actions { display: flex; justify-content: flex-end; gap: var(--space-sm); }
+
+/* alerts: search and bulk delete */
+.filters { margin-top: var(--space-md); align-items: center; }
+.filters input[type="search"] { inline-size: 18rem; }
+td input.qty { inline-size: 9ch; min-height: 28px; text-align: right; }
+label.check { display: flex; align-items: center; gap: var(--space-2xs); min-height: var(--control); }

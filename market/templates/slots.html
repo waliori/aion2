@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Slots{% endblock %}
+{% block main %}
+<h1>What to list next</h1>
+<p class="lead">Your inventory ranked by Kina kept per listing, after fees. Server: {{ snap.slots.used.server }} of {{ cfg.slots.server }} slots used, {{ snap.slots.free.server }} free. World Market: {{ cfg.slots.world_per_day }} new listings a day, {{ snap.slots.used.world }} active.</p>
+{% if snap.slots.rows %}
+<div class="scroll">
+<table>
+  <thead><tr><th>Item</th><th></th><th>Market</th><th class="num">Held</th><th class="num">Reserved</th><th class="num">Per listing</th><th class="num">List at</th><th class="num">Kept per listing</th><th class="num">Floor</th><th class="num">Sales a day</th></tr></thead>
+  <tbody>{% for o in snap.slots.rows %}
+  <tr>
+    <td><a href="/item/{{ o.item }}">{{ icon(o.item) }}{{ o.name }}</a></td>
+    <td>{% if o.next %}<span class="tag go">list next</span>{% elif o.under %}<span class="tag loss">under the floor, hold</span>{% endif %}</td>
+    <td><span class="tag">{{ o.market }}</span></td>
+    <td class="num">{{ o.owned }}</td>
+    <td class="num">{{ o.reserved or "" }}</td>
+    <td class="num">{{ o.qty }}</td>
+    <td class="num">{{ o.price|k }}</td>
+    <td class="num"><b>{{ o.net|k }}</b></td>
+    <td class="num">{{ o.floor|k if o.floor else "n/a" }}</td>
+    <td class="num">{{ "%.0f"|format(o.demand) }}</td>
+  </tr>{% endfor %}</tbody>
+</table>
+</div>
+<p class="note">Reserved is what the planned crafts (each recipe's batch on <a href="/">Recipes</a>) will use; only the rest is offered. Only items marked For sale under <a href="/me">My data</a> are ranked. A listing holds {{ "%.0f"|format(cfg.slots.demand_share * 100) }}% of a day's sales, at least one item and at most {{ cfg.slots.max_units }}; the price is one under today's lowest ask. One listing per item; the rest of the stack waits for the next slot. World Market listings are counted as active, not per day: the app does not know when you listed them.</p>
+{% else %}
+<div class="empty"><h2>Nothing to rank</h2><p>Add what you hold under <a href="/me">My data</a>; items with a price on either market are ranked here.</p></div>
+{% endif %}
+{% endblock %}

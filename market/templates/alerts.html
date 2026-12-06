@@ -2,24 +2,38 @@
 {% block title %}Alerts{% endblock %}
 {% block main %}
 <h1>Alerts</h1>
-<p class="lead">Every alert raised, newest first. The same condition is not repeated within {{ cfg.alerts.dedupe_hours }} hours.</p>
+<p class="lead">Every alert raised, newest first. The same condition is not repeated within {{ cfg.alerts.dedupe_hours }} hours, even after you delete it.</p>
+<form method="get" action="/alerts" role="search" class="filters">
+  <label>Search <input name="q" type="search" value="{{ q }}" placeholder="Item, word in the alert" autocomplete="off"></label>
+  <label>Kind <select name="kind"><option value="">All</option>{% for kd in kinds %}<option value="{{ kd }}"{% if kd == kind %} selected{% endif %}>{{ kd }}</option>{% endfor %}</select></label>
+  <button type="submit">Filter</button>
+  {% if q or kind %}<a href="/alerts">Clear</a>{% endif %}
+</form>
 {% if log %}
+<form method="post" action="/alerts/delete" class="filters" data-confirm="Delete the {{ shown }} alerts {{ 'this search shows' if q or kind else 'in the log' }}?" data-confirm-label="Delete {{ shown }}">
+  <input type="hidden" name="q" value="{{ q }}"><input type="hidden" name="kind" value="{{ kind }}">
+  <span class="note">{{ shown }} alert{{ "s" if shown != 1 }}{% if shown > log|length %}, the newest {{ log|length }} below{% endif %}.</span>
+  <button type="submit" class="quiet">Delete {{ "these" if q or kind else "all" }}</button>
+</form>
 <div class="scroll">
 <table class="wrap">
-  <thead><tr><th>When</th><th>Kind</th><th>Alert</th><th>Detail</th><th>Gotify</th></tr></thead>
+  <thead><tr><th>When</th><th>Kind</th><th>Alert</th><th>Detail</th><th>Gotify</th><th></th></tr></thead>
   <tbody>
   {% for a in log %}
   <tr>
     <td>{{ a.at|when }}</td>
     <td><span class="tag">{{ a.kind }}</span></td>
-    <td>{{ a.title }}</td>
+    <td>{% if a.item_id %}<a href="/item/{{ a.item_id }}">{{ icon(a.item_id) }}{{ a.title }}</a>{% else %}{{ a.title }}{% endif %}</td>
     <td class="detail">{{ a.message }}</td>
     <td>{{ "pushed" if a.sent else "logged only" }}</td>
+    <td><form method="post" action="/alerts/{{ a.id }}/delete"><input type="hidden" name="q" value="{{ q }}"><input type="hidden" name="kind" value="{{ kind }}"><button type="submit" class="quiet" aria-label="Delete this alert">Delete</button></form></td>
   </tr>
   {% endfor %}
   </tbody>
 </table>
 </div>
+{% elif q or kind %}
+<div class="empty"><h2>No alert matches</h2><p>Nothing for this search. <a href="/alerts">Show every alert</a>.</p></div>
 {% else %}
 <div class="empty"><h2>No alert yet</h2><p>Alerts appear here after the first poll. Set <code>GOTIFY_URL</code> and <code>GOTIFY_TOKEN</code> in <code>.env</code> to have them pushed.</p></div>
 {% endif %}

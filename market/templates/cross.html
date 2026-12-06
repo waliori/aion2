@@ -10,7 +10,7 @@
   <tbody>
   {% for r in snap.cross %}
   <tr>
-    <td><a href="/item/{{ r.item }}">{{ name(r.item) }}</a></td>
+    <td><a href="/item/{{ r.item }}">{{ icon(r.item) }}{{ name(r.item) }}</a></td>
     <td><span class="tag">{{ r.buy_on }}</span></td><td class="num">{{ r.buy|k }}</td>
     <td><span class="tag">{{ r.sell_on }}</span></td><td class="num">{{ r.sell|k }}</td>
     <td class="num">{{ r.gain|k }}</td><td class="num">{{ "%.0f"|format(r.pct * 100) }}%</td>

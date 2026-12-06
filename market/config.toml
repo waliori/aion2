@@ -1,19 +1,25 @@
 # Game rules and player assumptions. Everything the maths uses lives here, not in code.
 server_id = 2302
+exchange_server = 12302      # the same server on aion2.exchange, for market depth
 faction = "asmodian"         # recipes of the other faction are ignored
-world_market_listings_per_day = 10
 npc_items_paid_with_bound_kina = true
 target_margin = 0.30        # buy ceiling: input price where profit / revenue falls to this
-floor_ratio = 0.85          # don't-undercut price = 7-day median x this
-batch_share = 0.33          # suggested batch = this share of daily demand
+floor_ratio = 0.85          # don't-undercut price = reference price x this
+min_probable_sales = 10     # probable sales needed in 7 days before their median becomes the reference price
+world_cap = 1.05            # a server sale is worth at most the World Market's lowest ask x this
+unreliable_gap = 0.25       # "price unreliable" when probable sales and listed prices differ by more than this
+batch_share = 0.33          # the share of daily sales one can take
+batch_days = 2              # batch = sales a day x share x days, minus your stock (held for sale + listed)
 cross_market_threshold = 0.10
 craft_log_min_n = 30        # measured rates replace the estimates from this many samples
 shopping_top = 5            # the shopping list covers the inputs of this many best recipes
+min_daily_sales = 5         # recipes selling less than this a day are hidden, and never alert
 
 [fees]
 server_sell_keep = 0.88     # 10% tax + ~2% registration fee
 world_sell_keep = 0.78      # 20% tax + ~2% registration fee
 buy_fee = 0.0
+registration_fee = 0.02     # paid when listing, lost on cancel; the sale pays the rest of the fee as tax
 
 [craft]
 base_success = 0.90         # player estimate; the UI shows no % for these recipes
@@ -28,17 +34,25 @@ odyle_to_same_grade_any_material = true   # free, 1:1; the result is bound: craf
 Alchemy = 100
 Cooking = 44
 
+[slots]                     # listing slots the game allows
+server = 10                 # at once
+world_per_day = 10          # new World Market listings a day
+max_units = 10              # units in one listing at most
+demand_share = 0.2          # a listing holds this share of a day's sales (at least 1, at most max_units)
+
 [poll]                      # seconds; be a polite client
 prices = 600
 history = 3600
 recipes = 86400
 history_pause = 2.0         # between two history requests
 history_per_cycle = 5       # the site answers 429 to bursts; a cycle runs every minute
+icons_per_cycle = 20        # item pictures, downloaded once into data/icons
 
 [alerts]
 dedupe_hours = 6
 opportunity_jump = 0.50     # profit per attempt vs its 7-day average
 stock_above_median = 0.15
 stale_minutes = 30
+buy_max_age_minutes = 15   # no buy alert on a price seen longer ago: the listing may be gone
 digest_time = "08:00"
 digest_tz = "America/Toronto"
