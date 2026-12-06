@@ -1,0 +1,42 @@
+# Game rules and player assumptions. Everything the maths uses lives here, not in code.
+server_id = 2302
+world_market_listings_per_day = 10
+npc_items_paid_with_bound_kina = true
+target_margin = 0.30        # buy ceiling: input price where profit / revenue falls to this
+floor_ratio = 0.85          # don't-undercut price = 7-day median x this
+batch_share = 0.33          # suggested batch = this share of daily demand
+cross_market_threshold = 0.10
+craft_log_min_n = 30        # measured rates replace the estimates from this many samples
+shopping_top = 5            # the shopping list covers the inputs of this many best recipes
+
+[fees]
+server_sell_keep = 0.88     # 10% tax + ~2% registration fee
+world_sell_keep = 0.78      # 20% tax + ~2% registration fee
+buy_fee = 0.0
+
+[craft]
+base_success = 0.90         # player estimate; the UI shows no % for these recipes
+combo_trigger = 0.25        # alchemy potions/serums (cooking: 0.30); a recipe's own value wins
+combo_success = 0.50        # unknown; player estimate
+combo_fail_loses_item = true  # pessimistic; flip to false once verified
+
+[transmutation]
+odyle_to_same_grade_any_material = true   # free, 1:1; the result is bound: craftable, not sellable
+
+[professions]               # only recipes the player can craft are shown
+Alchemy = 100
+Cooking = 44
+
+[poll]                      # seconds; be a polite client
+prices = 600
+history = 3600
+recipes = 86400
+history_pause = 1.0         # between two history requests
+
+[alerts]
+dedupe_hours = 6
+opportunity_jump = 0.50     # profit per attempt vs its 7-day average
+stock_above_median = 0.15
+stale_minutes = 30
+digest_time = "08:00"
+digest_tz = "America/Toronto"
