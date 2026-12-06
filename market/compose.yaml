@@ -1,0 +1,11 @@
+# docker compose up -d --build   then open http://localhost:8788
+# No sign-in: keep it on your own network.
+services:
+  market:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TZ: America/Toronto
+    ports: ["8788:8000"]
+    volumes: ["./data:/app/data"]

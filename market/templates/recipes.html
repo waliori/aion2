@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Recipes{% endblock %}
+{% block main %}
+<h1>What to craft</h1>
+<p class="lead">Profit per attempt at the 7-day median, after fees. Success rate {{ "%.0f"|format(snap.craft.base_success * 100) }}%, combo success {{ "%.0f"|format(snap.craft.combo_success * 100) }}%, {% if snap.log.attempts >= cfg.craft_log_min_n %}measured over {{ snap.log.attempts }} attempts{% else %}both estimates until the craft log holds {{ cfg.craft_log_min_n }} attempts{% endif %}.</p>
+{% if snap.rows %}
+<div class="scroll">
+<table>
+  <thead><tr>
+    <th>Recipe</th><th class="num">Profit per attempt</th><th class="num">Tradable only</th><th class="num">Margin</th>
+    <th class="num">7-day median</th><th class="num">Ask now</th><th class="num">Break-even</th><th class="num">Floor</th>
+    <th class="num">Sales a day</th><th class="num">Batch</th>
+  </tr></thead>
+  <tbody>
+  {% for e in snap.rows %}
+  <tr>
+    <td><a href="/item/{{ e.output }}">{{ e.name }}</a>{% if e.profit <= 0 %} <span class="tag loss">sell the inputs</span>{% endif %}</td>
+    <td class="num"><div class="gain{% if e.profit < 0 %} loss{% endif %}"><span class="meter" style="--w: {{ [e.profit|abs / top * 100, 100]|min|round(1) }}%"></span><b>{{ e.profit|k }}</b></div></td>
+    <td class="num">{{ e.profit_tradable|k }}</td>
+    <td class="num">{{ "%.0f"|format(e.margin * 100) }}%</td>
+    <td class="num">{{ e.median|k }} <span class="tag">{{ e.market }}</span></td>
+    <td class="num">{{ e.ask|k }}</td>
+    <td class="num">{{ e.breakeven|k }}</td>
+    <td class="num">{{ e.floor|k }}</td>
+    <td class="num">{{ "%.0f"|format(e.demand) }}</td>
+    <td class="num">{{ e.batch if e.profit > 0 else 0 }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="note">Prices are asking prices, not sales. Sales a day counts listings that disappeared between two observations, cancellations included. Batch is a third of that. Tradable only leaves out the bound Kina paid to NPCs. Bars are scaled to the best recipe.</p>
+{% else %}
+<div class="empty">
+  <h2>No recipe can be priced yet</h2>
+  <p>Recipes and prices arrive through <code>fetch</code> in <code>source.py</code>, which is still a placeholder. To try the app on synthetic data, run <code>python fixtures.py data/fixtures</code> and start it with <code>AION2_FIXTURES=data/fixtures</code>.</p>
+</div>
+{% endif %}
+{% endblock %}

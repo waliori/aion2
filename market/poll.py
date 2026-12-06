@@ -39,7 +39,7 @@ def cycle(db, cfg, now=None, fetch=source.fetch, push=alerts.push, sleep=time.sl
         store.put_raw(db, "servercompare", d, now)
         store.put_raw(db, "quotes", q, now)
         store.put_items(db, items)
-        store.put_obs(db, obs)
+        store.put_obs(db, obs, now)
 
     step("recipes", every["recipes"], recipes)
     step("prices", every["prices"], prices)
@@ -49,7 +49,7 @@ def cycle(db, cfg, now=None, fetch=source.fetch, push=alerts.push, sleep=time.sl
     for item in sorted(watched):
         if due(f"history:{item}", every["history"]) and not problems:
             step(f"history:{item}", every["history"],
-                 lambda: store.put_obs(db, source.parse_history(fetch("history", item=item, server=server), item)))
+                 lambda: store.put_obs(db, source.parse_history(fetch("history", item=item, server=server), item), now))
             sleep(every["history_pause"])
 
     snap = store.snapshot(db, cfg, now)
@@ -60,7 +60,8 @@ def cycle(db, cfg, now=None, fetch=source.fetch, push=alerts.push, sleep=time.sl
         store.save_profits(db, snap["rows"], now)
 
     local = datetime.fromtimestamp(now, ZoneInfo(cfg["alerts"]["digest_tz"]))
-    if local.strftime("%H:%M") >= cfg["alerts"]["digest_time"] and store.get_meta(db, "digest") != str(local.date()):
+    if (snap["rows"] and local.strftime("%H:%M") >= cfg["alerts"]["digest_time"]
+            and store.get_meta(db, "digest") != str(local.date())):
         store.set_meta(db, "digest", local.date())
         found.append({**alerts.digest(snap), "key": str(local.date())})
 

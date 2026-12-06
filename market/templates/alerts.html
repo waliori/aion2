@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Alerts{% endblock %}
+{% block main %}
+<h1>Alerts</h1>
+<p class="lead">Every alert raised, newest first. The same condition is not repeated within {{ cfg.alerts.dedupe_hours }} hours.</p>
+{% if log %}
+<div class="scroll">
+<table class="wrap">
+  <thead><tr><th>When</th><th>Kind</th><th>Alert</th><th>Detail</th><th>Gotify</th></tr></thead>
+  <tbody>
+  {% for a in log %}
+  <tr>
+    <td>{{ a.at|when }}</td>
+    <td><span class="tag">{{ a.kind }}</span></td>
+    <td>{{ a.title }}</td>
+    <td class="detail">{{ a.message }}</td>
+    <td>{{ "pushed" if a.sent else "logged only" }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<div class="empty"><h2>No alert yet</h2><p>Alerts appear here after the first poll. Set <code>GOTIFY_URL</code> and <code>GOTIFY_TOKEN</code> in <code>.env</code> to have them pushed.</p></div>
+{% endif %}
+{% endblock %}

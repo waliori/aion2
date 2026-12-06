@@ -157,11 +157,11 @@ def test_health_and_digest():
     fired = run(db, NOW, fetch=broken)[1]
     health = {a["key"]: a for a in fired if a["kind"] == "health"}
     assert set(health) == {"stale", "source"} and "expected items" in health["source"]["message"]
-    assert sum(a["kind"] == "digest" for a in fired) == 1
-    assert not any(a["kind"] == "digest" for a in run(db, NOW + 600, fetch=broken)[1])   # once a day
+    assert not any(a["kind"] == "digest" for a in fired)                       # nothing to digest without data
 
     db = fresh_db()
-    run(db, NOW)
+    assert sum(a["kind"] == "digest" for a in run(db, NOW)[1]) == 1            # NOW is past 08:00 in Toronto
+    assert not any(a["kind"] == "digest" for a in run(db, NOW + 600)[1])       # once a day
     stale = run(db, NOW + 3 * 3600, fetch=broken)[1]                           # source down for 3 hours
     assert {"stale", "source"} <= {a["key"] for a in stale if a["kind"] == "health"}
 

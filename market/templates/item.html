@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}{{ name(item) }}{% endblock %}
+{% block main %}
+<h1>{{ name(item) }}</h1>
+<dl class="stats">
+  <div><dt>7-day median</dt><dd>{{ median|k }}</dd></div>
+  <div><dt>Ask now, server</dt><dd>{{ ask.get("server")|k }}</dd></div>
+  <div><dt>Ask now, World</dt><dd>{{ ask.get("world")|k }}</dd></div>
+  <div><dt>Floor, don’t list under</dt><dd>{{ floor|k }}</dd></div>
+  {% if e %}
+  <div><dt>Break-even price</dt><dd>{{ e.breakeven|k }}</dd></div>
+  <div><dt>Profit per attempt</dt><dd{% if e.profit < 0 %} class="loss"{% endif %}>{{ e.profit|k }}</dd></div>
+  {% endif %}
+</dl>
+
+<h2>Lowest ask on the server, 7 days</h2>
+{% if chart %}
+<figure class="chart">
+  <svg viewBox="0 0 {{ chart.w }} {{ chart.h }}" role="img" aria-label="Lowest ask over the last 7 days, between {{ chart.lo|k }} and {{ chart.hi|k }} Kina">
+    {% for y, v in chart.grid %}<line class="grid" x1="0" x2="{{ chart.w }}" y1="{{ y }}" y2="{{ y }}"/>{% endfor %}
+    {% if chart.median %}<line class="ref" x1="0" x2="{{ chart.w }}" y1="{{ chart.median }}" y2="{{ chart.median }}"/>{% endif %}
+    {% if chart.floor %}<line class="ref floor" x1="0" x2="{{ chart.w }}" y1="{{ chart.floor }}" y2="{{ chart.floor }}"/>{% endif %}
+    <polyline class="price" points="{{ chart.line }}"/>
+  </svg>
+  <figcaption>
+    <span><i class="sw price"></i>Lowest ask</span>
+    <span><i class="sw ref"></i>Median {{ median|k }}</span>
+    <span><i class="sw floor"></i>Floor {{ floor|k }}</span>
+    <span>Gridlines at {% for y, v in chart.grid %}{{ v|k }}{{ ", " if not loop.last }}{% endfor %}; the axis does not start at zero.</span>
+  </figcaption>
+</figure>
+{% else %}
+<div class="empty"><p>No price history stored for this item yet. History is read hourly for what you craft, hold or list.</p></div>
+{% endif %}
+
+{% if e %}
+<h2>One attempt</h2>
+<p class="lead">{{ "%.2f"|format(e.expected) }} items expected, sold on {{ e.market }} for {{ e.sell_value|k }} each after fees: {{ e.revenue|k }} in, {{ e.cost|k }} out, of which {{ e.npc_cost|k }} is bound Kina paid to NPCs.</p>
+<div class="scroll">
+<table>
+  <thead><tr><th>Input</th><th class="num">Quantity</th><th class="num">Unit cost</th><th>Cheapest source</th><th class="num">Buy ceiling</th><th class="num">Gain over selling it raw</th></tr></thead>
+  <tbody>
+  {% for i in e.inputs %}
+  <tr>
+    <td><a href="/item/{{ i.item }}">{{ name(i.item) }}</a></td>
+    <td class="num">{{ i.qty }}</td>
+    <td class="num">{{ i.unit|k }}</td>
+    <td><span class="tag">{{ i.source }}</span></td>
+    <td class="num">{{ i.ceiling|k }}</td>
+    <td class="num">{{ i.uplift|k if i.uplift is defined else "" }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="note">The buy ceiling is the input price at which the margin falls to {{ "%.0f"|format(cfg.target_margin * 100) }}%, capped at the same-grade Odyle price.</p>
+{% endif %}
+{% endblock %}

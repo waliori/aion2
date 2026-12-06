@@ -1,0 +1,92 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Furrow (by request: the tokens of daevanion/, the sibling tool)
+ * nav: one top bar with the title, five pages and the age of the prices · signature: the recipe ledger, profit per attempt drawn as a bar from zero, losing recipes named as losses · states: full, empty, error
+ * axes: light/grotesk-sans/warm · posture: committed · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R5 V3 · weakest: V, it shares its tokens with the planner on purpose; the ledger and its zero-based bars are what this tool alone has */
+@import url("./tokens.css");
+@import url("./base.css");
+
+:root { --control: 36px; --container: 1280px; }
+
+/* top bar */
+.top { position: sticky; top: 0; z-index: var(--z-sticky-nav); background: var(--color-paper-2); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.top .container { display: flex; align-items: center; gap: var(--space-lg); min-height: 56px; }
+.brand { font-family: var(--font-display); font-weight: var(--display-weight); font-size: var(--text-lg); letter-spacing: var(--tracking-display); text-decoration: none; }
+.top nav { display: flex; flex: 1; gap: var(--space-2xs); overflow-x: auto; }
+.top nav a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: var(--space-sm); border-radius: var(--radius-pill); color: var(--color-muted); font-size: var(--text-sm); text-decoration: none; white-space: nowrap; transition: color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out); }
+.top nav a:hover { color: var(--color-ink); background: var(--color-paper-3); }
+.top nav a:active { background: var(--color-rule); }
+.top nav a[aria-current] { color: var(--color-ink); background: var(--color-accent-soft); }
+.age { color: var(--color-muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* page */
+main { padding-block: var(--space-xl) var(--space-2xl); }
+h1 { margin-bottom: var(--space-xs); }
+h2 { margin: var(--space-xl) 0 var(--space-sm); }
+.lead { color: var(--color-ink-2); max-width: 80ch; }
+.note { margin-top: var(--space-sm); color: var(--color-muted); font-size: var(--text-sm); max-width: 90ch; }
+code, pre { font-family: ui-monospace, monospace; font-size: 0.9em; }
+.banner { margin: 0 0 var(--space-lg); padding: var(--space-sm) var(--space-md); border: var(--rule-hair) solid var(--color-error); border-radius: var(--radius-card); background: var(--color-paper-2); font-size: var(--text-sm); }
+.banner pre { margin: var(--space-2xs) 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.empty { margin-top: var(--space-lg); padding: var(--space-lg); border: var(--rule-hair) dashed var(--color-grid-strong); border-radius: var(--radius-card); color: var(--color-ink-2); }
+.empty h2 { margin-top: 0; }
+.loss { color: var(--color-error); }
+
+/* tables: horizontal rules only, the first column stays in view on a phone */
+.scroll { margin-top: var(--space-lg); overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+section > table { margin-top: var(--space-md); }
+th, td { padding: var(--space-xs) var(--space-sm); border-bottom: var(--rule-hair) solid var(--color-rule); text-align: left; white-space: nowrap; }
+th { color: var(--color-muted); font-weight: 500; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+th:first-child, td:first-child { position: sticky; left: 0; padding-left: 0; background: var(--color-paper); }
+tbody tr:hover td { background: var(--color-paper-2); }
+table.wrap .detail { white-space: pre-line; min-width: 32ch; }
+.tag { display: inline-block; padding: 1px var(--space-xs); border-radius: var(--radius-pill); background: var(--color-paper-3); color: var(--color-ink-2); font-size: var(--text-xs); }
+.tag.go { background: var(--color-accent-soft); color: var(--color-ink); }
+.tag.loss { margin-left: var(--space-xs); background: none; padding: 0; color: var(--color-error); }
+
+/* the ledger's profit column: a bar from zero, then the figure */
+.gain { display: grid; grid-template-columns: 96px minmax(8ch, auto); align-items: center; gap: var(--space-sm); }
+.gain b { font-size: var(--text-md); font-weight: 500; }
+.meter { display: block; block-size: 6px; inline-size: var(--w); border-radius: 0 2px 2px 0; background: var(--color-accent); }
+.gain.loss .meter { background: var(--color-error); }
+
+/* figures on the item page */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--space-md) var(--space-lg); margin: var(--space-lg) 0 0; }
+.stats dt { color: var(--color-muted); font-size: var(--text-sm); white-space: nowrap; }
+.stats dd { margin: 0; font-family: var(--font-display); font-size: var(--text-xl); font-weight: var(--display-weight); font-variant-numeric: tabular-nums; letter-spacing: var(--tracking-display); }
+
+/* 7-day chart */
+.chart { margin: 0; }
+.chart svg { width: 100%; height: auto; border-bottom: var(--rule-hair) solid var(--color-rule); }
+.chart line, .chart polyline { fill: none; vector-effect: non-scaling-stroke; }
+.chart .grid { stroke: var(--color-rule); stroke-width: 1; }
+.chart .ref { stroke: var(--color-muted); stroke-width: 1; }
+.chart .ref.floor { stroke: var(--color-error); }
+.chart .price { stroke: var(--color-accent); stroke-width: 2; stroke-linejoin: round; }
+.chart figcaption { display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-lg); margin-top: var(--space-xs); color: var(--color-muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.sw { display: inline-block; inline-size: 14px; block-size: 2px; margin-right: var(--space-xs); vertical-align: middle; background: var(--color-muted); }
+.sw.price { background: var(--color-accent); }
+.sw.floor { background: var(--color-error); }
+
+/* forms */
+form { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-sm); }
+label { display: grid; gap: var(--space-2xs); color: var(--color-muted); font-size: var(--text-sm); }
+input, select, button { min-height: var(--control); padding-inline: var(--space-sm); border: var(--rule-hair) solid var(--color-grid-strong); border-radius: var(--radius-pill); background: var(--color-paper-2); color: var(--color-ink); }
+input[type="number"] { inline-size: 9rem; }
+input:hover, select:hover { border-color: var(--color-muted); }
+input:focus-visible, select:focus-visible { outline-offset: -1px; }
+button { cursor: pointer; font-weight: 500; transition: background-color var(--dur-micro) var(--ease-out); }
+button:hover { background: var(--color-paper-3); }
+button:active { background: var(--color-rule); }
+button:disabled, input:disabled, select:disabled { opacity: 0.55; cursor: not-allowed; }
+button.quiet { min-height: 28px; border-color: transparent; background: none; color: var(--color-muted); font-weight: 400; text-decoration: underline; }
+button.quiet:hover { color: var(--color-ink); background: none; }
+
+@media (max-width: 60rem) {
+  .age { display: none; }
+  .top .container { gap: var(--space-sm); }
+  .gain { grid-template-columns: 64px minmax(7ch, auto); }
+  input, select, button { min-height: 44px; font-size: var(--text-md); }
+}
+table.wrap td { vertical-align: top; }

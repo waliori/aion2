@@ -1,0 +1,28 @@
+[
+ {
+  "mode": "build",
+  "scope": "app",
+  "theme": "furrow",
+  "shape": "app screen",
+  "axes": "light/grotesk-sans/warm",
+  "nav": "one top bar: title, five pages, age of the prices",
+  "footer": "none",
+  "hero": "none",
+  "imagery": "none",
+  "photos": [],
+  "entry": "recipes ledger",
+  "fingerprint": "ledger-bars-from-zero",
+  "signature": "the recipe ledger: profit per attempt as a bar from zero, losses named",
+  "sections": [
+   "recipes ledger",
+   "item with 7-day chart",
+   "shopping list",
+   "cross-market",
+   "alerts log",
+   "my data forms"
+  ],
+  "waived": [],
+  "prompt": "Aion 2 market copilot, personal tool",
+  "date": "2026-12-05"
+ }
+]

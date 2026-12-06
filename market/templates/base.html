@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aion 2 market: {% block title %}{% endblock %}</title>
+<meta name="description" content="Crafting and selling decisions for one Alchemy character on Zikel, from live market prices.">
+<script>if (matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.dataset.theme = 'dark'</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600&family=Red+Hat+Text:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="top">
+  <div class="container">
+    <a class="brand" href="/" aria-label="Aion 2 market, recipes">Market</a>
+    <nav aria-label="Pages">
+      {% for href, label in (("/", "Recipes"), ("/shopping", "Shopping list"), ("/cross", "Cross-market"), ("/alerts", "Alerts"), ("/me", "My data")) %}
+      <a href="{{ href }}"{% if path == href %} aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+    <span class="age">{% if age is none %}No prices yet{% else %}Prices {{ age|k }} min old{% endif %}</span>
+  </div>
+</header>
+<main class="container">
+  {% if broken or stale %}
+  <div class="banner" role="status">
+    <strong>{% if broken %}The data source is failing.{% elif age is none %}No market data has arrived yet.{% else %}Market data is stale.{% endif %}</strong>
+    {% if broken %}<pre>{{ broken }}</pre>{% endif %}
+    <p>Figures below are computed from the last prices stored{% if age is not none %}, {{ age|k }} minutes old{% endif %}.</p>
+  </div>
+  {% endif %}
+  {% block main %}{% endblock %}
+</main>
+</body>
+</html>

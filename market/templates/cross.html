@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Cross-market{% endblock %}
+{% block main %}
+<h1>Cross-market gaps</h1>
+<p class="lead">Items where buying on one market and listing on the other clears {{ "%.0f"|format(cfg.cross_market_threshold * 100) }}% after fees. Relisting World-bought items is untested: verify each one in game.</p>
+{% if snap.cross %}
+<div class="scroll">
+<table>
+  <thead><tr><th>Item</th><th>Buy on</th><th class="num">At</th><th>Sell on</th><th class="num">At</th><th class="num">Gain after fees</th><th class="num">Return</th></tr></thead>
+  <tbody>
+  {% for r in snap.cross %}
+  <tr>
+    <td><a href="/item/{{ r.item }}">{{ name(r.item) }}</a></td>
+    <td><span class="tag">{{ r.buy_on }}</span></td><td class="num">{{ r.buy|k }}</td>
+    <td><span class="tag">{{ r.sell_on }}</span></td><td class="num">{{ r.sell|k }}</td>
+    <td class="num">{{ r.gain|k }}</td><td class="num">{{ "%.0f"|format(r.pct * 100) }}%</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<div class="empty"><h2>No gap right now</h2><p>No item is priced far enough apart between the server and the World Market.</p></div>
+{% endif %}
+{% endblock %}

@@ -2,6 +2,10 @@
 
 Small tools for AION 2. One folder per tool.
 
+## market/ — market copilot
+
+Crafting and selling decisions from market prices, with Gotify alerts. Runs locally as its own container; not part of the published site. See [market/README.md](market/README.md).
+
 ## daevanion/ — Daevanion board route planner
 
 Plans the best route through a Daevanion board for the crystals you have, shows the numbers behind it, and compares boards. Six boards, switched with the buttons in the title band:

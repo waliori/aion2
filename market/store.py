@@ -11,6 +11,7 @@ PRAGMA journal_mode = WAL;
 CREATE TABLE IF NOT EXISTS raw (endpoint TEXT, fetched_at REAL, body TEXT);
 CREATE TABLE IF NOT EXISTS obs (item_id INT, market TEXT, observed_at REAL, price REAL, listings INT,
                                 PRIMARY KEY (item_id, market, observed_at));
+CREATE INDEX IF NOT EXISTS obs_at ON obs (observed_at);
 CREATE TABLE IF NOT EXISTS items (item_id INT PRIMARY KEY, name TEXT, grade TEXT, grp TEXT);
 CREATE TABLE IF NOT EXISTS recipes (output INT, profession TEXT, mastery INT, output_qty INT, combo REAL, ingredients TEXT);
 CREATE TABLE IF NOT EXISTS npc (item_id INT PRIMARY KEY, price REAL);
@@ -52,8 +53,10 @@ def put_items(db, items):
         name = excluded.name, grade = COALESCE(excluded.grade, grade), grp = COALESCE(excluded.grp, grp)""", items)
 
 
-def put_obs(db, obs):
+def put_obs(db, obs, now):
     db.executemany("INSERT OR IGNORE INTO obs VALUES (?, ?, ?, ?, ?)", obs)
+    # ponytail: silver kept 30 days; archive instead if longer trends are wanted
+    db.execute("DELETE FROM obs WHERE observed_at < ?", (now - 30 * 86400,))
 
 
 def put_crafting(db, recipes, npc):

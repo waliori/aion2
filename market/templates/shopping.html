@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Shopping list{% endblock %}
+{% block main %}
+<h1>Shopping list</h1>
+<p class="lead">Inputs of the {{ cfg.shopping_top }} most profitable recipes, crafted inputs unfolded. Buy while the price stays under the ceiling.</p>
+{% if snap.shopping %}
+<div class="scroll">
+<table>
+  <thead><tr><th>Input</th><th class="num">Price now</th><th>Source</th><th class="num">Buy ceiling</th><th class="num">Room left</th><th>For</th><th></th></tr></thead>
+  <tbody>
+  {% for s in snap.shopping %}
+  <tr>
+    <td><a href="/item/{{ s.item }}">{{ name(s.item) }}</a></td>
+    <td class="num">{{ s.unit|k }}</td>
+    <td><span class="tag">{{ s.source }}</span></td>
+    <td class="num">{{ s.ceiling|k }}</td>
+    <td class="num{% if not s.under %} loss{% endif %}">{{ (s.ceiling - s.unit)|k }}</td>
+    <td><a href="/item/{{ s["for"] }}">{{ name(s["for"]) }}</a></td>
+    <td>{% if s.under %}<span class="tag go">buy</span>{% else %}<span class="tag">wait</span>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<div class="empty"><h2>Nothing to buy</h2><p>The list fills when at least one recipe is profitable. See <a href="/">Recipes</a>.</p></div>
+{% endif %}
+{% endblock %}
