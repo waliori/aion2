@@ -45,6 +45,7 @@ const UI = {
       ['crit_cap_pct', L('Crit chance cap %')],
       ['crit_pct_per_point', L('Crit chance % per Critical Hit point, unmeasured encounters')],
       ['block_pct_per_point', L('Blocked chance % per Accuracy point short')],
+      ['block_cap_pct', L('Blocked chance cap %')],
       ['block_loss_pct', L('Damage lost on a blocked hit %')],
       ['boss_crit_dmg_resist_pct', L('Boss crit damage resist %')],
       ['boss_tolerance_pct', L('Boss Damage Tolerance %, where none is measured')],
@@ -171,6 +172,7 @@ const UI = {
       ['evade_pct_per_point', L('Evade chance % per point of Evasion over the attacker’s Accuracy')],
       ['evade_cap_pct', L('Evade chance cap %')],
       ['block_pct_per_point', L('Block chance % per point of Block over the attacker’s Accuracy')],
+      ['block_cap_pct', L('Block chance cap % (66 for Clerics and Templars)')],
       ['block_loss_pct', L('Damage lost on a blocked hit %')],
       ['status_chance_value', L('What 1% Status Effect Chance is worth to you, as % damage (0 = not counted)')],
       ['status_resist_value', L('What 1% Status Effect Resist is worth to you, as % survival (0 = not counted)')],
@@ -199,17 +201,17 @@ const UI = {
       { name, attack: int(b.attack), boost: dec(b.damage_boost_pct), crit: int(b.crit_hit), acc: int(b.accuracy), def: int(b.defense), tol: dec(b.tolerance_pct), res: int(b.crit_resist), eva: int(b.evasion), block: int(b.block), nodes }),
     formula: L(`damage = ( [ ((Attack × Weapon Boost) + Attack Bonus) × Attack Increase
              + PvP Attack ] × skill coefficient
-           + skill flat damage − target Defense × 0.05 )
+           + skill flat damage − target Defense × 0.1 )
        × (1 + Damage Boost + PvP Boost − target Tolerance − target PvP Tolerance)
        × crit (1.25×) × double (1.5×) × front/back`),
     bullets: [
       L('Only PvP stats count here. PvE and Boss Attack, Damage Boost, Accuracy and the rest do nothing against a player.'),
       L('PvP Attack is added after Attack Increase, so each point is worth 1 ÷ your Attack once their Defense is off.'),
       L('Damage Boost and PvP Damage Boost add into one bucket, and the target’s Damage Tolerance and PvP Damage Tolerance come off it. The less is left, the more each point is worth.'),
-      L('Defense takes a flat share of its value off every hit. In PvP that share is smaller than the 10% of PvE; sources give 1%, 5% or 10%, and the planner uses 5% unless you change it.'),
-      L('A crit starts at 1.25× in PvP, not 1.5×. Crit chance tops out near 50%, and each 100 Critical Hit Resist on the target takes about 6 points off.'),
-      L('Evasion does nothing until it passes the attacker’s Accuracy; past that, each 100 points evade about 6% of hits, up to 30%. Accuracy over the target’s Evasion is wasted.'),
-      L('Block only helps a player with a shield.'),
+      L('Defense takes a flat share of its value off every hit: 10%, as in PvE. Sources give 1%, 5% or 10%; change it under My stats if you trust another.'),
+      L('A crit starts at 1.25× in PvP, not 1.5×. Crit chance tops out at 50%, and each 100 Critical Hit Resist on the target takes 10 points off.'),
+      L('Evasion does nothing until it passes the attacker’s Accuracy; past that, each 100 points evade 10% of hits, up to 30%. Accuracy over the target’s Evasion is wasted.'),
+      L('Block only helps a player with a shield: each 100 points over the attacker’s Accuracy block 10% of hits, up to 50% (66% for Clerics and Templars).'),
       L('Status Effect Chance and Resist decide whether stuns and the like land. They cannot be turned into damage, so they count for nothing unless you give them a value in My stats.'),
       L('The green nodes give two stats at once, one offensive and one defensive, and both are counted.'),
       L('Survival here is how many of the opponent’s hits you can take: your HP ÷ their average hit on you.'),
@@ -275,6 +277,8 @@ UI.class = Object.assign({}, UI.ariel, {
     [L('Resources'), 'res', [['HP', 1], ['MP', 2]]],
   ],
   fields: [...UI.ariel.fields,
+    [null, L('Attack Increase multiplies the Attack Bonus of the nodes.')],
+    ['attack_increase_pct', L('Attack Increase %')],
     [null, L('What the stats outside the one-hit formula are worth to you. These defaults are guesses: set them from your own rotation.')],
     ['speed_value', L('What 1% Combat Speed is worth, as % damage')],
     ['cooldown_value', L('What 1% Cooldown Reduction is worth, as % damage')],
@@ -283,7 +287,7 @@ UI.class = Object.assign({}, UI.ariel, {
   worthNote: L('One node of each kind on top of what you own, against the selected encounter, sorted by worth per crystal for your goal. Skill nodes show no worth: tick the ones you want under Skills.'),
   how(c) {
     const { b, sNow } = c, a = UI.ariel.how(c), v = (k, what) => (b[k] ? T('Counted as {x}% damage per 1%, the value you set', { x: fx(b[k], 2) }) : T('Not counted: set a value in My stats'));
-    const out = { 'Attack Bonus': a['PvE Attack'], 'Damage Boost': a['Boss Damage Boost'], 'Critical Hit': a['Critical Hit'], 'Damage Tolerance': a['Boss Damage Tolerance'],
+    const out = { 'Attack Bonus': T('Each point × {inc} Attack Increase ÷ {n} Attack', { inc: fx(1 + b.attack_increase_pct / 100, 3), n: int(c.now.attack) }), 'Damage Boost': a['Boss Damage Boost'], 'Critical Hit': a['Critical Hit'], 'Damage Tolerance': a['Boss Damage Tolerance'],
       'Defense Bonus': a['PvE Defense'], HP: a.HP, MP: a.MP, 'Critical Hit Resist': a['Critical Hit Resist'], 'Critical Damage Tolerance': a['Critical Hit Resist'], 'Multi-hit Resist': T('Bosses do not multi-hit'),
       'Critical Damage Boost': T('{v}% more on each crit, {p} of your hits', { v: dec(1.5), p: rate(c.now.critRate) }),
       'Combat Speed': v('speed_value'), 'Cooldown Reduction': v('cooldown_value'), 'Multi-hit Chance': v('multihit_value') };
@@ -294,9 +298,62 @@ UI.class = Object.assign({}, UI.ariel, {
     const g = k => c.after[k] || 0, b = c.b, tempo = (1 + g('Combat Speed') * b.speed_value / 100) * (1 + g('Cooldown Reduction') * b.cooldown_value / 100) * (1 + g('Multi-hit Chance') * b.multihit_value / 100);
     const r = UI.ariel.calc(Object.assign({}, c, { b: c.P.model.fold(c.after, b) }));
     r[0] = { cells: attackRow(c, L('(({weapon} weapon + {lines} Attack lines) × {wb} Weapon Boost + {bonus} Attack Bonus) × {inc} Attack Increase + {flat} PvE and Boss Attack')) };
-    r[1] = { cells: [T('Attack with the board'), T('{a} + {n} Attack Bonus from nodes', { a: int(b.attack), n: g('Attack Bonus') }), [int(c.z.attack), 'num']] };
+    r[1] = { cells: [T('Attack with the board'), T('{a} + {n} Attack Bonus from nodes × {inc} Attack Increase', { a: int(b.attack), n: g('Attack Bonus'), inc: fx(1 + b.attack_increase_pct / 100, 3) }), [int(c.z.attack), 'num']] };
     r[3] = { cells: [T('Damage Boost multiplier'), T('1 + {yours} yours + {nodes} from nodes − {tol} boss Tolerance', { yours: pc(b.damage_boost_pct), nodes: pc(g('Damage Boost')), tol: pc((c.t.over && c.t.over.boss_tolerance_pct) || b.boss_tolerance_pct) }), ['× ' + fx(c.z.bucket, 3), 'num']] };
     r.push({ cells: [T('Speed, cooldown and multi-hit'), T('{s} Combat Speed, {c} Cooldown Reduction and {m} Multi-hit Chance from nodes, at the worth you set', { s: pc(g('Combat Speed')), c: pc(g('Cooldown Reduction')), m: pc(g('Multi-hit Chance')) }), ['× ' + fx(tempo, 3), 'num']] });
+    return r;
+  },
+});
+
+// ------------------------------------------------------------------ Marchutan: general stats, scored in PvE like the class boards
+UI.marchutan = Object.assign({}, UI.ariel, {
+  pveBoss: null, mobRow: null, cmpGroups: null,
+  store: 'marchutan-planner-1', label: L('Marchutan'),
+  title: L('Marchutan board route planner'), heading: L('Marchutan board route planner.'),
+  tagline: L('The general board, scored in PvE against bosses. Its PvP stats (Block, Critical Hit Resist, Weapon Damage Tolerance, the Penetrations) count for nothing there. Orange is what to buy, numbered in buying order; green is what you own.'),
+  short: { 'Attack Bonus': 'Atk', 'Weapon Damage Boost': 'W.Dmg', 'Critical Hit': 'Crit', 'Accuracy Bonus': 'Acc', 'Defense Bonus': 'Def', HP: 'HP', 'HP increase': 'HP%',
+    Endurance: 'End', Restoration: 'Rest', Block: 'Blk', 'Critical Hit Resist': 'C.Res', 'Weapon Damage Tolerance': 'W.Tol', 'Endurance Penetration': 'E.Pen', 'Restoration Penetration': 'R.Pen' },
+  shortFr: { 'Attack Bonus': 'ATQ', 'Weapon Damage Boost': 'DGT.A', 'Critical Hit': 'CRIT', 'Accuracy Bonus': 'Préc', 'Defense Bonus': 'DÉF', HP: 'PV', 'HP increase': 'PV%',
+    Endurance: 'Bld', Restoration: 'Rest', Block: 'Blq', 'Critical Hit Resist': 'R.CRIT', 'Weapon Damage Tolerance': 'Tol.A', 'Endurance Penetration': 'P.Bld', 'Restoration Penetration': 'P.Rest' },
+  families: [
+    [L('Offensive'), 'off', [['Weapon Damage Boost', 1], ['Critical Hit', 2], ['Attack Bonus', 3], ['Accuracy Bonus', 3], ['Endurance Penetration', 4], ['Restoration Penetration', 4]]],
+    [L('Defensive'), 'def', [['Endurance', 1], ['Defense Bonus', 2], ['Restoration', 2], ['Block', 4], ['Critical Hit Resist', 4], ['Weapon Damage Tolerance', 4]]],
+    [L('Resources'), 'res', [['HP increase', 1], ['HP', 2]]],
+  ],
+  fields: [...UI.ariel.fields,
+    [null, L('For the Marchutan stats. Endurance and Restoration figures come from one player’s tests.')],
+    ['gear_attack', L('Gear Attack: weapon plus Attack lines, before any boost')],
+    ['attack_increase_pct', L('Attack Increase %')],
+    ['endurance_pct', L('Endurance % you already have')],
+    ['restoration_pct', L('Restoration % you already have')],
+    ['endurance_cut_pct', L('Damage taken off a hit when Endurance procs %')],
+    ['restoration_back_pct', L('Share of a hit given back as HP when Restoration procs %')]],
+  statsNote: L('Without any Marchutan nodes. Stats are valued in PvE, against the selected encounter.'),
+  bullets: [
+    L('Weapon Damage Boost multiplies only your gear Attack (weapon plus Attack lines), and Attack Increase multiplies the result. Each 1.5% is worth gear Attack × 1.5% × Attack Increase.'),
+    L('Attack Bonus is added before Attack Increase, so each point counts a little more than one point of Attack.'),
+    L('Critical Hit, Accuracy and Defense work as on the Ariel board.'),
+    L('Endurance: that share of the boss’s hits lose half their damage. Restoration: that share of the hits give 20% of their damage back as HP. Both come from one player’s tests.'),
+    L('HP increase multiplies all your HP; HP adds 100 to it.'),
+    L('Block, Critical Hit Resist, Weapon Damage Tolerance and the two Penetrations count for nothing here: bosses do not crit, their hits carry no weapon, and no boss Accuracy or Endurance has been measured.'),
+    L('The green nodes give two stats at once, and both are counted.'),
+  ],
+  how(c) {
+    const { b, sNow } = c, a = UI.ariel.how(c), inc = 1 + b.attack_increase_pct / 100, k = c.P.model.taken(sNow, b, c.t);
+    const none = T('Worth nothing against bosses');
+    return { 'Attack Bonus': T('3 × {inc} Attack Increase ÷ {n} Attack', { inc: fx(inc, 3), n: int(c.now.attack) }),
+      'Weapon Damage Boost': T('{gear} gear Attack × 1.5% × {inc} ÷ {n} Attack', { gear: int(b.gear_attack), inc: fx(inc, 3), n: int(c.now.attack) }),
+      'Critical Hit': a['Critical Hit'], 'Accuracy Bonus': a['PvE Accuracy'], 'Defense Bonus': a['PvE Defense'], HP: a.HP,
+      'HP increase': T('1% of {n} HP', { n: int(c.P.model.hpOf(sNow, b)) }),
+      Endurance: T('1% of hits lose {x}, out of {luck} of the damage you take now', { x: pc(b.endurance_cut_pct), luck: rate(k.luck) }),
+      Restoration: T('1% of hits give {x} back, out of {luck} of the damage you take now', { x: pc(b.restoration_back_pct), luck: rate(k.luck) }),
+      Block: none, 'Critical Hit Resist': a['Critical Hit Resist'], 'Weapon Damage Tolerance': none, 'Endurance Penetration': none, 'Restoration Penetration': none };
+  },
+  calc(c) {
+    const g = k => c.after[k] || 0, b = c.b, r = UI.ariel.calc(Object.assign({}, c, { b: c.P.model.fold(c.after, b) }));
+    r[0] = { cells: attackRow(c, L('(({weapon} weapon + {lines} Attack lines) × {wb} Weapon Boost + {bonus} Attack Bonus) × {inc} Attack Increase + {flat} PvE and Boss Attack')) };
+    r[1] = { cells: [T('Attack with the board'), T('{a} + ({gear} gear Attack × {w} Weapon Damage Boost + {n} Attack Bonus) × {inc} Attack Increase, from nodes',
+      { a: int(b.attack), gear: int(b.gear_attack), w: pc(g('Weapon Damage Boost')), n: g('Attack Bonus'), inc: fx(1 + b.attack_increase_pct / 100, 3) }), [int(c.z.attack), 'num']] };
     return r;
   },
 });

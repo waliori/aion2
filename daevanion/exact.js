@@ -332,7 +332,7 @@
   // node exact.js: the sweep against a plain enumeration of every connected board, then a whole proof
   function selftest() {
     const assert = require('assert'), { make } = require('./planner.js');
-    for (const [id, B] of [['ariel', 6], ['azphel', 6], ['class', 5]]) {
+    for (const [id, B] of [['ariel', 6], ['azphel', 6], ['marchutan', 6], ['class', 5]]) {
       const P = make(id, 'cleric'); let seed = 3; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
       const w = P.NODES.map(() => rnd()), all = new Map(), start = [...P.STARTS].sort((a, b) => a - b);
       // every connected board within B crystals: grow each board by one neighbouring node at a time
