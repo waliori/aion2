@@ -25,6 +25,7 @@
       crit_pct_per_point: 1 / 15, // crit chance per rating point where the encounter has no measured crit figure
       block_pct_per_point: 0.1,   // chance to be blocked per Accuracy point short (AION 2 Timers: 10% per 100; Aion 2 Maps: ~6.7%)
       block_loss_pct: 50,         // damage lost on a blocked hit (reports range 20 to 50)
+      block_cap_pct: 50,          // most hits a block can stop (damage-formula video, Dec 2026: about 50%, 66% for Clerics and Templars)
       boss_tolerance_pct: 20,     // boss's Damage Tolerance where the encounter has no measured one (KR community reference value)
       boss_defense: 6400,         // boss's Defense: takes a flat 0.1 x Defense off every hit. One measurement: about 6,400 on Nemon, Transcendence 4 (DCInside, KR, March 2026)
       boss_crit_dmg_resist_pct: 25,
@@ -59,7 +60,7 @@
       const rating = b.crit_hit + g('Critical Hit'), acc = b.accuracy + g('PvE Accuracy');
       // measured encounters: 10% crit per 100 rating short of the figure that reaches the cap
       const critRate = clamp(t.crit ? b.crit_cap_pct - (t.crit - rating) * 0.1 : rating * b.crit_pct_per_point, 0, b.crit_cap_pct) / 100;
-      const blocked = t.acc ? clamp((t.acc - acc) * b.block_pct_per_point, 0, 80) / 100 : 0;
+      const blocked = t.acc ? clamp((t.acc - acc) * b.block_pct_per_point, 0, b.block_cap_pct) / 100 : 0;
       const normal = Math.max(0, attack - 0.1 * b.boss_defense) * bucket, crit = normal * (1.5 + (b.crit_damage_boost_pct - b.boss_crit_dmg_resist_pct) / 100);
       const average = (normal + critRate * (crit - normal)) * (1 - blocked * b.block_loss_pct / 100);
       return { attack, bucket, critRate, blocked, normal, crit, average };
@@ -87,11 +88,13 @@
   };
 
   // ---------------------------------------------------------------- Azphel: PvP, against another player
-  // Same formula as PvE with the PvP numbers (Aion 2 Maps, "PvP" and "How damage works", Nov 2026):
-  // Defense takes roughly 5 to 10% of its value off a hit instead of 10% (sources split, some say 1%); a crit starts at 1.25x
+  // Same formula as PvE with the PvP numbers (Aion 2 Maps, "PvP" and "How damage works", Nov 2026; a damage-formula video, Dec 2026):
+  // Defense takes 10% of its value off a hit, as in PvE (Aion 2 Maps said 5%, some say 1%); a crit starts at 1.25x
   // instead of 1.5x; Damage Boost and PvP Damage Boost share one pile, minus the target's Damage Tolerance and PvP Damage Tolerance;
-  // crit chance tops out near 50% and each 100 Critical Hit Resist on the target takes about 6 points off; Evasion only pays once
-  // it passes the attacker's Accuracy; Block only helps shield classes, about 6 points per 100.
+  // crit chance tops out at 50% and each 100 Critical Hit Resist on the target takes 10 points off (video and AION 2 Timers;
+  // Aion 2 Maps said 6); Evasion only pays once it passes the attacker's Accuracy, 10 points per 100; Block only helps shield
+  // classes, 10 points per 100, up to 50% (66% for Clerics and Templars).
+  // ponytail: the video takes the attacker's Defense Penetration off the Defense first; no board gives it, so it is left out.
   const AZPHEL = {
     // A fighter WITHOUT any Azphel nodes. Yours, and the same shape for the opponent.
     DEFAULT_BUILD: {
@@ -110,12 +113,13 @@
       // --- how PvP works: community figures ---
       crit_cap_pct: 50,
       crit_base: 1.25,              // a PvP crit before Critical Damage Boost
-      crit_pct_per_point: 0.06,     // crit chance per point of Critical Hit over the target's Resist
-      evade_pct_per_point: 0.06,    // chance to be evaded per point the target's Evasion is over your Accuracy
+      crit_pct_per_point: 0.1,      // crit chance per point of Critical Hit over the target's Resist
+      evade_pct_per_point: 0.1,     // chance to be evaded per point the target's Evasion is over your Accuracy
       evade_cap_pct: 30,
-      block_pct_per_point: 0.06,    // chance to be blocked per point of the target's Block over your Accuracy
+      block_pct_per_point: 0.1,     // chance to be blocked per point of the target's Block over your Accuracy
+      block_cap_pct: 50,            // 66 for Clerics and Templars
       block_loss_pct: 50,
-      defense_factor: 0.05,         // share of Defense taken off a hit in PvP: sources say 0.01, 0.05 or 0.1
+      defense_factor: 0.1,          // share of Defense taken off a hit in PvP: sources say 0.01, 0.05 or 0.1
       status_chance_value: 0,       // what 1% Status Effect Chance is worth to you, as % damage (0 = not counted)
       status_resist_value: 0,       // what 1% Status Effect Resist is worth to you, as % survival (0 = not counted)
     },
@@ -128,7 +132,7 @@
       const g = k => stats[k] || 0;
       return { attack: b.attack + g('PvP Attack'), boost: b.damage_boost_pct + g('PvP Damage Boost'), tol: b.tolerance_pct + g('PvP Damage Tolerance'),
         defense: b.defense + g('PvP Defense'), crit: b.crit_hit + g('PvP Critical Hit'), critRes: b.crit_resist + g('PvP Critical Hit Resist'),
-        acc: b.accuracy + g('PvP Accuracy'), eva: b.evasion + g('PvP Evasion'), block: b.block, cdb: b.crit_damage_boost_pct, cdt: b.crit_damage_tolerance_pct };
+        acc: b.accuracy + g('PvP Accuracy'), eva: b.evasion + g('PvP Evasion'), block: b.block, blockCap: b.block_cap_pct, cdb: b.crit_damage_boost_pct, cdt: b.crit_damage_tolerance_pct };
     },
     // one hit of a 100% skill from `a` on `d` (two sides), with the PvP rules in p
     duel(a, d, p) {
@@ -136,7 +140,7 @@
       const bucket = Math.max(0.05, 1 + (a.boost - d.tol) / 100);
       const critRate = clamp((a.crit - d.critRes) * p.crit_pct_per_point, 0, p.crit_cap_pct) / 100;
       const evaded = clamp((d.eva - a.acc) * p.evade_pct_per_point, 0, p.evade_cap_pct) / 100;
-      const shield = d.block > 0 ? clamp((d.block - a.acc) * p.block_pct_per_point, 0, 80) / 100 : 0;
+      const shield = d.block > 0 ? clamp((d.block - a.acc) * p.block_pct_per_point, 0, d.blockCap) / 100 : 0;  // the shield's own class sets the cap
       const normal = afterDef * bucket, crit = normal * Math.max(1, p.crit_base + (a.cdb - d.cdt) / 100);
       const average = (normal + critRate * (crit - normal)) * (1 - evaded) * (1 - shield * p.block_loss_pct / 100);
       return { attack, afterDef, bucket, critRate, blocked: evaded, shield, normal, crit, average };
@@ -154,14 +158,15 @@
   // ---------------------------------------------------------------- Nezekan, Zikel, Vaizel, Triniel: the class boards
   // General stats, valued in PvE with the Ariel formula and encounters. Attack Bonus, Damage Boost and Critical Damage Boost go
   // into your own figures before the hit is worked out. Combat Speed, Cooldown Reduction and Multi-hit Chance have no place in
-  // the one-hit formula, so each is worth what you say 1% of it is worth (My stats); the defaults are guesses.
+  // the one-hit formula, so each is worth what you say 1% of it is worth (My stats); the defaults are guesses, except Multi-hit:
+  // up to 4 extra hits of about 5% each make 1% of it worth about 0.15% damage (damage-formula video, Dec 2026).
+  // Attack Bonus sits inside Attack Increase, so it counts x (1 + Attack Increase).
   // Skill nodes are not scored at all: nobody can say what a skill level is worth to you. You tick the skills you want instead.
-  // ponytail: Attack Bonus is added flat, not multiplied by your Attack Increase %; a few percent low for builds with a lot of it.
   const GENERAL = Object.assign({}, ARIEL, {
-    DEFAULT_BUILD: Object.assign({}, ARIEL.DEFAULT_BUILD, { speed_value: 1, cooldown_value: 0.5, multihit_value: 0.5 }),
+    DEFAULT_BUILD: Object.assign({}, ARIEL.DEFAULT_BUILD, { speed_value: 1, cooldown_value: 0.5, multihit_value: 0.15, attack_increase_pct: 10 }),
     fold(stats, b) {  // your build with the board's general stats added in
       const g = k => stats[k] || 0;
-      return Object.assign({}, b, { attack: b.attack + g('Attack Bonus'), damage_boost_pct: b.damage_boost_pct + g('Damage Boost'), crit_damage_boost_pct: b.crit_damage_boost_pct + g('Critical Damage Boost') });
+      return Object.assign({}, b, { attack: b.attack + g('Attack Bonus') * (1 + b.attack_increase_pct / 100), damage_boost_pct: b.damage_boost_pct + g('Damage Boost'), crit_damage_boost_pct: b.crit_damage_boost_pct + g('Critical Damage Boost') });
     },
     hit(stats, b, t) { return ARIEL.hit(stats, GENERAL.fold(stats, b), t); },
     taken(stats, b, t) {
@@ -178,12 +183,35 @@
       return [dmg, (1 + g('HP') / e.hp) / (flat * tol)];
     },
   });
-  const MODELS = { ariel: ARIEL, azphel: AZPHEL };
+  // ---------------------------------------------------------------- Marchutan: general stats, valued in PvE like the class boards
+  // Attack Bonus and Weapon Damage Boost sit inside Attack Increase: (gear Attack x Weapon Boost + Attack Bonus) x Attack Increase.
+  // Endurance: a chance to take half a hit. Restoration: a chance to get 20% of a hit back as HP (one player's tests, Dec 2026).
+  // Block, Critical Hit Resist, Weapon Damage Tolerance and the two Penetrations are worth nothing against bosses: bosses do not
+  // crit, no boss Accuracy or Endurance is measured, and their hits carry no weapon.
+  const MARCHUTAN = Object.assign({}, GENERAL, {
+    DEFAULT_BUILD: Object.assign({}, ARIEL.DEFAULT_BUILD, { gear_attack: 1200, attack_increase_pct: 10, endurance_pct: 0, restoration_pct: 0, endurance_cut_pct: 50, restoration_back_pct: 20 }),
+    fold(stats, b) {
+      const g = k => stats[k] || 0, inc = 1 + b.attack_increase_pct / 100;
+      return Object.assign({}, b, { attack: b.attack + (b.gear_attack * g('Weapon Damage Boost') / 100 + g('Attack Bonus')) * inc, accuracy: b.accuracy + g('Accuracy Bonus') });
+    },
+    hit(stats, b, t) { return ARIEL.hit({ 'Critical Hit': stats['Critical Hit'] || 0 }, MARCHUTAN.fold(stats, b), t); },
+    hpOf: (stats, b) => (b.hp + (stats.HP || 0)) * (1 + (stats['HP increase'] || 0) / 100),
+    taken(stats, b, t) {
+      const g = k => stats[k] || 0, k = GENERAL.taken(stats, b, t);
+      const luck = (1 - (b.endurance_pct + g('Endurance')) * b.endurance_cut_pct / 1e4) * (1 - (b.restoration_pct + g('Restoration')) * b.restoration_back_pct / 1e4);
+      return Object.assign(k, { luck, average: k.average * luck });
+    },
+    score(stats, b, t) {
+      const M = MARCHUTAN, dmg = M.hit(stats, b, t).average / M.hit({}, b, t).average;
+      return [dmg, M.hpOf(stats, b) / b.hp * M.taken({}, b, t).average / Math.max(1e-9, M.taken(stats, b, t).average)];
+    },
+  });
+  const MODELS = { ariel: ARIEL, azphel: AZPHEL, marchutan: MARCHUTAN };
   const CLASS_BOARDS = ['nezekan', 'zikel', 'vaizel', 'triniel'], CLASSES = Object.keys(SK);
 
   // The most board crystals a character can make or buy, less than the 232 the whole board costs. Ariel: 30 from each of six bosses' fragments.
-  // Azphel: 20 + 30 + 30 + 30 in the Abyss shop. Quests and events give a few more, so the page takes more than this; only "Up to the maximum" stops here.
-  const CAP = { ariel: 180, azphel: 110 };
+  // Azphel: 20 + 30 + 30 + 30 in the Abyss shop. Marchutan: 90 (December 2026 update). Quests and events give a few more, so the page takes more than this; only "Up to the maximum" stops here.
+  const CAP = { ariel: 180, azphel: 110, marchutan: 90 };
   const POOL = 416;  // the four class boards are paid from one pool of Daevanion points
 
   // id 'class' is the four class boards as one board with four starts and one pool: a route is planned across all of them at once
@@ -475,15 +503,16 @@
 
     // ---- Azphel
     const Z = make('azphel'), zb = Object.assign({}, Z.DEFAULT_BUILD, { attack: 3000, damage_boost_pct: 30, tolerance_pct: 10, defense: 4000, crit_hit: 800, crit_resist: 300,
-      accuracy: 400, evasion: 500, block: 0, crit_damage_boost_pct: 25, crit_damage_tolerance_pct: 5, hp: 20000, defense_factor: 0.05 });
+      accuracy: 400, evasion: 500, block: 0, crit_damage_boost_pct: 25, crit_damage_tolerance_pct: 5, hp: 20000 });
     const zall = Z.NODES.map((_, i) => i), zt = Z.totals(zall), mirror = Z.TARGETS[0];
     assert(Z.NODES.length === 153 && Z.spent(zall) === 232 && Z.connected(zall));
     assert(zt['PvP Attack'] === 72 && zt['PvP Damage Boost'] === 6 && zt['PvP Critical Hit'] === 120 && zt['Status Effect Chance'] === 8, 'Azphel totals');
     const zh = Z.hit({}, zb, mirror);
-    close(zh.afterDef, 3000 - 0.05 * 4000); close(zh.bucket, 1.2);          // 30% boost - 10% tolerance
-    close(zh.critRate, 0.3); close(zh.blocked, 0.06);                        // (800 - 300) x 0.06%; (500 evasion - 400 accuracy) x 0.06%
+    close(zh.afterDef, 3000 - 0.1 * 4000); close(zh.bucket, 1.2);          // 30% boost - 10% tolerance
+    close(zh.critRate, 0.5); close(zh.blocked, 0.1);                         // (800 - 300) x 0.1% hits the 50% cap; (500 evasion - 400 accuracy) x 0.1%
     close(zh.crit, zh.normal * (1.25 + 0.20));                               // 1.25 + 25% - 5%
-    close(zh.average, (zh.normal + 0.3 * (zh.crit - zh.normal)) * 0.94);
+    close(zh.average, (zh.normal + 0.5 * (zh.crit - zh.normal)) * 0.9);
+    close(Z.hit({}, Object.assign({}, zb, { block: 9999 }), mirror).shield, 0.5); close(Z.hit({}, Object.assign({}, zb, { block: 9999, block_cap_pct: 66 }), mirror).shield, 0.66);
     assert.deepStrictEqual(Z.score({}, zb, mirror), [1, 1]);
     close(Z.score({ 'PvP Damage Boost': 1.2 }, zb, mirror)[0], 1.01);        // +1.2% on a 1.2x bucket
     close(Z.score({ 'PvP Damage Tolerance': 1.2 }, zb, mirror)[1], 1.2 / 1.188);  // the opponent's bucket drops from 1.2 to 1.188
@@ -504,7 +533,8 @@
     assert(N.NODES.length === 89 && N.spent(nall) === 134 && N.connected(nall) && N.skills.length === 17 && N.NODES.filter(n => n.isSkill).length === 22);
     assert(make('triniel', 'gladiator').spent(make('triniel').NODES.map((_, i) => i)) === 168 && make('nezekan', 'nobody').cls === CLASSES[0]);
     assert.deepStrictEqual(N.score({}, nb), [1, 1]);
-    close(N.hit({ 'Attack Bonus': 100 }, nb, N.TARGETS[0]).attack, nb.attack + 100);
+    close(N.hit({ 'Attack Bonus': 100 }, nb, N.TARGETS[0]).attack, nb.attack + 110);   // x 1.1 Attack Increase
+    close(N.score({ 'Multi-hit Chance': 10 }, nb)[0], 1.015);
     close(N.score({ 'Combat Speed': 3 }, nb)[0], 1.03); close(N.score({ 'Healing Light': 1, MP: 500, 'Critical Hit Resist': 50 }, nb)[0], 1);
     close(N.score({ 'Damage Boost': 1 }, nb)[0], 1 + 0.01 / (1 + (nb.damage_boost_pct - nb.boss_tolerance_pct) / 100));
     const want = ['Healing Light', 'Bolt'], np = N.plan(30, nb, 'dps', [], N.TARGETS[0], { must: want });
@@ -519,6 +549,16 @@
     assert(K.NODES.filter(n => n.stat === 'Bolt').every(n => kp.chosen.has(K.NODES.indexOf(n))), 'a wanted skill is taken on every board');
     const ap = K.plan(416, K.DEFAULT_BUILD, 'balanced', [], K.TARGETS[0], { avoid: ['Bolt'], later: 20 });
     assert(K.connected(ap.chosen) && ![...ap.later.chosen].some(i => K.NODES[i].stat === 'Bolt') && [...ap.chosen].every(i => ap.later.chosen.has(i)), 'an avoided skill is on the route');
+    // ---- Marchutan: general stats in PvE
+    const M = make('marchutan'), mb = Object.assign({}, b, M.DEFAULT_BUILD, { attack: 5000, hp: 30000, boss_defense: 0, gear_attack: 2000, attack_increase_pct: 25, accuracy: 9999 });
+    assert(M.NODES.length === 153 && M.spent(M.NODES.map((_, i) => i)) === 232 && M.BOARD.cap === 90);
+    close(M.hit({ 'Attack Bonus': 3 }, mb, M.TARGETS[0]).attack, 5000 + 3 * 1.25);
+    close(M.hit({ 'Weapon Damage Boost': 1.5 }, mb, M.TARGETS[0]).attack, 5000 + 2000 * 0.015 * 1.25);
+    close(M.score({ Endurance: 10 }, mb)[1], 1 / 0.95);                         // 10% chance to halve a hit
+    close(M.score({ Restoration: 10 }, mb)[1], 1 / 0.98);                       // 10% chance to get 20% back
+    close(M.score({ HP: 100, 'HP increase': 1 }, mb)[1], 30100 * 1.01 / 30000);
+    for (const k of ['Block', 'Critical Hit Resist', 'Weapon Damage Tolerance', 'Endurance Penetration', 'Restoration Penetration'])
+      assert.deepStrictEqual(M.score({ [k]: 5 }, mb), [1, 1], k + ' is worth nothing against bosses');
     console.log('selftest ok');
   }
 

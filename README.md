@@ -4,10 +4,11 @@ Small tools for AION 2. One folder per tool.
 
 ## daevanion/ — Daevanion board route planner
 
-Plans the best route through a Daevanion board for the crystals you have, shows the numbers behind it, and compares boards. Six boards, switched with the buttons in the title band:
+Plans the best route through a Daevanion board for the crystals you have, shows the numbers behind it, and compares boards. Seven boards, switched with the buttons in the title band:
 
 - **Ariel**, the PvE board: scored against bosses.
 - **Azphel**, the PvP board (`?board=azphel`): scored against another player. Only PvP stats count there.
+- **Marchutan**, the general board (`?board=marchutan`, added with the December 2026 update): general stats, scored in PvE against bosses like the class boards. See "Marchutan" below.
 - **Nezekan, Zikel, Vaizel, Triniel**, the four class boards, planned together from their shared pool of 416 points (`?board=class&class=ranger`), for all eight classes: see "The class boards" below.
 
 ```sh
@@ -17,7 +18,7 @@ docker compose up -d    # then open http://localhost:8787  (stop with: docker co
 
 It restarts on its own after a reboot. Without Docker, `python3 serve.py` does the same thing. You can also just double-click `index.html`; everything works that way except loading a character.
 
-- `boards.js` — the six boards and every class's skill nodes, read from the official API; a node can give one stat or two (the green ones), or a skill level
+- `boards.js` — the seven boards and every class's skill nodes, read from the official API; a node can give one stat or two (the green ones), or a skill level
 - `planner.js` — the maths: one search, and a scoring model per board; `node planner.js` runs its self-test
 - `ui.js` — what differs between the boards on the page: labels, stat families, input fields, the worked calculation
 - `i18n.js` — English and French; `node i18n.js` checks that every text has a French entry
@@ -81,7 +82,7 @@ The defaults are a placeholder mid-game character, not yours. The ones listed as
 
 ### The boards
 
-Both are 15×15 grids with 152 stat nodes and a centre start, 232 crystals for everything, identical for every class. A character can make or buy fewer than that: 180 on Ariel (30 from each of six bosses' fragments) and 110 on Azphel (20 + 30 + 30 + 30 in the Abyss shop), plus a few from quests and events. You can only buy a node next to one you own (up/down/left/right). The data comes from the official API.
+Ariel, Azphel and Marchutan are 15×15 grids with 152 stat nodes and a centre start, 232 crystals for everything, identical for every class. A character can make or buy fewer than that: 180 on Ariel (30 from each of six bosses' fragments) and 110 on Azphel (20 + 30 + 30 + 30 in the Abyss shop) and 90 on Marchutan, plus a few from quests and events. You can only buy a node next to one you own (up/down/left/right). The data comes from the official API.
 
 | Cost | Ariel (PvE) | Azphel (PvP) |
 |---|---|---|
@@ -89,6 +90,24 @@ Both are 15×15 grids with 152 stat nodes and a centre start, 232 crystals for e
 | 3 | Boss Damage Boost / Tolerance +1%, Critical Hit / Resist +10 (4 each) | Status Effect Chance / Resist +1% (8 + 8) |
 | 2, green | two stats each: PvE Attack +3 and PvE Defense +30; Boss Attack +3 and Boss Defense +30; PvE Accuracy +5 and PvE Evasion +5 (8 each) | two stats each: PvP Attack +3 and PvP Defense +30; PvP Accuracy +5 and PvP Evasion +3; PvP Critical Hit +5 and PvP Critical Hit Resist +5 (8 each) |
 | 1 | the same stats singly (16 each), HP +100, MP +50 (4 + 4) | the same stats singly (16 each), HP +100, MP +50 (4 + 4) |
+
+### Marchutan
+
+Read from the official API on 16 December 2026. Costs are assumed from the node grade, as on Ariel and Azphel (Common 1, Rare 2, Legend 3, Unique 4); 232 for the whole board, 90 crystals at most for now.
+
+| Cost | Marchutan |
+|---|---|
+| 4 | Weapon Damage Boost / Weapon Damage Tolerance +1.5% (4 + 4) |
+| 3 | Endurance, Restoration, Endurance Penetration, Restoration Penetration +1% (4 each) |
+| 2, green | two stats each: Attack Bonus +3 with Critical Hit Resist +5 or Block +5; Defense Bonus +30 with Accuracy Bonus +5 or Critical Hit +5; Block +5 and Critical Hit +5; Accuracy Bonus +5 and Critical Hit Resist +5; and HP increase +1% (24 in all) |
+| 1 | Attack Bonus +3, Accuracy Bonus +5, Critical Hit +5, Defense Bonus +30, Critical Hit Resist +5, Block +5, HP +100 (104 in all) |
+
+It is scored in PvE, like the class boards, against the Ariel encounters:
+
+- Attack = (gear Attack × Weapon Damage Boost + Attack Bonus) × Attack Increase + PvE and Boss Attack. So 1.5% Weapon Damage Boost adds gear Attack × 1.5% × Attack Increase, and Attack Bonus counts × Attack Increase. Gear Attack and Attack Increase are read when a character is loaded, or typed under My stats.
+- Endurance: a chance to take half of a hit. Restoration: a chance to get 20% of a hit back as HP. Damage taken is multiplied by (1 − Endurance × 50%) × (1 − Restoration × 20%). Both figures come from one player's tests (a YouTube damage guide, December 2026).
+- HP increase multiplies your HP.
+- Block, Critical Hit Resist, Weapon Damage Tolerance and the two Penetrations are worth nothing against bosses, so the route ignores them. A PvP view of this board is not built yet.
 
 ### The formulas
 
@@ -118,18 +137,18 @@ Damage maximises damage dealt, Survival maximises effective HP (HP ÷ damage tak
 
 ### Azphel: the PvP model
 
-Same formula, PvP numbers ([Aion 2 Maps, PvP](https://aion2maps.com/guides/pvp/) and [How damage works](https://aion2maps.com/guides/how-damage-works/), November 2026):
+Same formula, PvP numbers ([Aion 2 Maps, PvP](https://aion2maps.com/guides/pvp/) and [How damage works](https://aion2maps.com/guides/how-damage-works/), November 2026; the per-point figures and caps from a damage-formula video, December 2026, which agree with AION 2 Timers):
 
 ```
 damage = ( [ ((Attack × Weapon Dmg Boost) + Attack Bonus) × Attack Increase + PvP Attack ] × skill coefficient
-           + skill flat damage − target Defense × 0.05 )
+           + skill flat damage − target Defense × 0.1 )
          × (1 + Damage Boost + PvP Damage Boost − target Damage Tolerance − target PvP Damage Tolerance)
          × crit (1.25× base) × double (1.5×) × front/back
 ```
 
-- Defense takes a smaller share of its value off a hit than in PvE. Sources give 1%, 5% or 10%; the planner uses 5%, editable.
-- Crit chance is `(your Critical Hit − their Critical Hit Resist) × 0.06%`, capped at 50%: each 100 Resist on the target takes about 6 points off.
-- Evasion only pays once it passes the attacker's Accuracy: `(their Evasion − your Accuracy) × 0.06%`, capped at 30%. Block only matters for a player with a shield.
+- Defense takes 10% of its value off a hit, as in PvE. Sources give 1%, 5% or 10%; editable. The video takes the attacker's Defense Penetration off first; no board gives it, so the planner leaves it out.
+- Crit chance is `(your Critical Hit − their Critical Hit Resist) × 0.1%`, capped at 50%: each 100 Resist on the target takes 10 points off.
+- Evasion only pays once it passes the attacker's Accuracy: `(their Evasion − your Accuracy) × 0.1%`, capped at 30%. Block only matters for a player with a shield: `(their Block − your Accuracy) × 0.1%`, capped at 50% (66% for Clerics and Templars, set when a character is loaded).
 - Status Effect Chance and Resist cannot be turned into damage. They count for nothing unless you give them a value under My stats.
 - The opponent is a set of player stats: a copy of yours, numbers you type, or a real player loaded from the game with their own Azphel board. Survival is your HP divided by their average hit on you, the same formula the other way round.
 
@@ -137,7 +156,7 @@ damage = ( [ ((Attack × Weapon Dmg Boost) + Attack Bonus) × Attack Increase + 
 
 Nezekan, Zikel and Vaizel have 88 nodes each, Triniel 116: general stats (Attack Bonus, Critical Hit, Defense Bonus, HP, MP, Critical Hit Resist, and a few percent nodes that differ per board) and 22 skill nodes that each raise one skill by a level. The stat nodes are the same for every class; the skills behind the skill nodes are the class's own. Read from one level-45 character per class, 22 Nov 2026.
 
-- **Stats** are scored in PvE with the Ariel formula and encounters. Combat Speed, Cooldown Reduction and Multi-hit Chance have no place in a one-hit formula, so each is worth what you say 1% of it is worth under My stats (defaults 1, 0.5 and 0.5% damage: guesses).
+- **Stats** are scored in PvE with the Ariel formula and encounters. Combat Speed, Cooldown Reduction and Multi-hit Chance have no place in a one-hit formula, so each is worth what you say 1% of it is worth under My stats (defaults 1 and 0.5% damage, guesses; Multi-hit 0.15%, from the video: up to 4 extra hits of about 5% each). Attack Bonus counts × your Attack Increase, read when you load a character.
 - **Skills** are not scored: nothing published says what a skill level is worth, and it depends on how you play. You tick the skills you want and the route reaches them first, then spends the rest on stats. You can also mark skills to avoid: the route never opens their nodes and goes around them. The board is planned again when you press Done, not on every tick. That is also how a healer, a support or a tank plans these boards: pick the skills of the role, and Damage, Survival or Both for the stats.
 - **Costs** follow the node grade: 1 for a stat, 2 for a passive skill, 3 for an active skill, 4 for the corners. Confirmed in game, and a character with every point spent adds up to exactly 416.
 - **One pool.** The four boards hold 570 points and share a pool of 416, so they are planned as one board with four starts: the route decides how much of the pool each board gets. All four are treated as open, although the game opens them over time. One board is on screen at a time; each button says what that board takes.
@@ -150,7 +169,7 @@ The exact check can take close to 1 GB of memory, so it starts by itself only on
 
 On Ariel the Why tab has a "PvE or Boss?" table: each PvE node beside its Boss twin, what one more is worth against the selected encounter, per crystal, and against a monster that is not a boss (where Boss stats give nothing). Compare lists the steps of the hit (Attack, Damage Boost, normal and critical hit) and, on Ariel, the damage gained against a non-boss monster. Below that it sets the two boards against every encounter, splits the damage gained into the steps of the formula (Attack, Damage Boost, crits, hits that land), walks through one hit taken, and counts crystals and stats by group: Boss only, PvE and general on Ariel, the stat families on the other boards.
 
-"Up to the maximum" does the same for the most crystals you can have (180 on Ariel, 110 on Azphel, the pool of 416 on the class boards), so one order can be followed from now on; it replaces the number typed under "Expected later". Under the encounter or opponent, the page lists the numbers the plan is made against (the boss's or the player's stats).
+"Up to the maximum" does the same for the most crystals you can have (180 on Ariel, 110 on Azphel, 90 on Marchutan, the pool of 416 on the class boards), so one order can be followed from now on; it replaces the number typed under "Expected later". Under the encounter or opponent, the page lists the numbers the plan is made against (the boss's or the player's stats).
 
 "More crystals expected later" plans the route for the larger total and spends today's crystals inside it, so nothing bought now has to be reset later. The page says what that costs today against the best board for today's crystals alone, and the buy order continues, greyed, with what comes later.
 

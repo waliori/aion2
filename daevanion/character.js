@@ -7,8 +7,8 @@
   const SEARCH = 'https://api-search.plaync.com/aion2global/search/v2/character';
   const REGIONS = { eu: 'Europe', nae: 'North America East', naw: 'North America West', la: 'South America', as: 'Asia' };
   // Board ids are different for every class (Gladiator 11 to 16, Chanter 81 to 86, ...), so they are read
-  // from the character, never hard-coded. The first four are the class boards, Ariel (PvE) is the fifth, Azphel (PvP) the sixth.
-  const KIND = { 1: 'nezekan', 2: 'zikel', 3: 'vaizel', 4: 'triniel', 5: 'ariel', 6: 'azphel' };
+  // from the character, never hard-coded. The first four are the class boards, Ariel (PvE) is the fifth, Azphel (PvP) the sixth, Marchutan (general) the seventh.
+  const KIND = { 1: 'nezekan', 2: 'zikel', 3: 'vaizel', 4: 'triniel', 5: 'ariel', 6: 'azphel', 7: 'marchutan' };
   const boardList = info => ((info.daevanion && info.daevanion.boardList) || []).map(b => ({ id: b.id, kind: KIND[b.id % 10] || '' }));
   // 'class' is the four class boards planned as one: the second board's columns start at 100, the third's at 200, the fourth's at 300
   const CLASS = ['nezekan', 'zikel', 'vaizel', 'triniel'], kindsOf = kind => (kind === 'class' ? CLASS : [kind]);
@@ -47,7 +47,7 @@
   }
 
   // -> { build: values for the planner, parts: how Attack was added up, owned: [[x, y]] nodes already open on that board }
-  // kind is the board being planned ('ariel' or 'azphel'). Its own nodes are left out of the build, because the planner adds
+  // kind is the board being planned ('ariel', 'azphel', 'marchutan' or 'class'). Its own nodes are left out of the build, because the planner adds
   // them itself; withBoard keeps them in, for an opponent, who fights with their board.
   function toBuild(info, items, boards, kind, withBoard) {
     kind = kind || 'ariel';
@@ -77,6 +77,8 @@
       defense: Math.round(up(f('Defense') + f('Defense Bonus'), 'Defense increase') + f('PvP Defense')),
     };
     // the pieces of the Attack figure, so the page can show its working
+    if (kind === 'marchutan' || kind === 'class') Object.assign(build, { gear_attack: Math.round(weapon + f('Attack')), attack_increase_pct: r2(p('Attack increase')) });
+    if (pvp) build.block_cap_pct = ['cleric', 'templar'].includes(classOf(info)) ? 66 : 50;  // shield classes block up to 66%
     const parts = { attack: build.attack, weapon: Math.round(weapon), lines: f('Attack'), weaponBoost: p('Weapon Damage Boost'), bonus: f('Attack Bonus'),
       increase: p('Attack increase'), flat: extra };
     return { build, parts, owned: openNodes(info, boards, kind) };  // for a class board the build is the PvE one

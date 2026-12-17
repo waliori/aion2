@@ -8,6 +8,41 @@ const FR = {
   'PvE Damage Tolerance': 'Tolérance aux DGT JcE', 'Boss Damage Tolerance': 'Tolérance aux DGT boss',
   'Critical Hit': 'CRIT', 'Critical Hit Resist': 'RÉS aux CRIT', HP: 'PV', MP: 'PM', Start: 'Départ', Attack: 'ATQ',
 
+  // --- Marchutan ---
+  "Accuracy Bonus": "Précision supplémentaire",
+  "Block": "Blocage",
+  "Endurance": "Blindage",
+  "Endurance Penetration": "Perforation blindage",
+  "Restoration": "Restauration",
+  "Restoration Penetration": "Perforation de la restauration",
+  "HP increase": "Augmentation des PV",
+  "Weapon Damage Boost": "Boost de DGT arme",
+  "Weapon Damage Tolerance": "Tolérance aux DGT d’arme",
+  "Marchutan": "Marchutan",
+  "Marchutan board route planner": "Planificateur du plateau de Marchutan",
+  "Marchutan board route planner.": "Planificateur du plateau de Marchutan.",
+  "The general board, scored in PvE against bosses. Its PvP stats (Block, Critical Hit Resist, Weapon Damage Tolerance, the Penetrations) count for nothing there. Orange is what to buy, numbered in buying order; green is what you own.": "Le plateau général, évalué en JcE contre les boss. Ses stats JcJ (Blocage, RÉS aux CRIT, Tolérance aux DGT d’arme, les Perforations) n’y comptent pas. En orange : ce qu’il faut acheter, numéroté dans l’ordre d’achat ; en vert : ce que vous possédez.",
+  "For the Marchutan stats. Endurance and Restoration figures come from one player’s tests.": "Pour les stats de Marchutan. Les chiffres du Blindage et de la Restauration viennent des tests d’un joueur.",
+  "Gear Attack: weapon plus Attack lines, before any boost": "ATQ de l’équipement : arme plus lignes d’ATQ, avant tout boost",
+  "Attack Increase %": "Augmentation de l’ATQ %",
+  "Endurance % you already have": "Blindage % que vous avez déjà",
+  "Restoration % you already have": "Restauration % que vous avez déjà",
+  "Damage taken off a hit when Endurance procs %": "DGT retirés d’un coup quand le Blindage se déclenche %",
+  "Share of a hit given back as HP when Restoration procs %": "Part d’un coup rendue en PV quand la Restauration se déclenche %",
+  "Without any Marchutan nodes. Stats are valued in PvE, against the selected encounter.": "Sans aucun nœud de Marchutan. Les stats sont évaluées en JcE, contre la rencontre choisie.",
+  "Weapon Damage Boost multiplies only your gear Attack (weapon plus Attack lines), and Attack Increase multiplies the result. Each 1.5% is worth gear Attack × 1.5% × Attack Increase.": "Le Boost de DGT arme ne multiplie que l’ATQ de votre équipement (arme plus lignes d’ATQ), puis l’Augmentation de l’ATQ multiplie le résultat. Chaque 1,5 % vaut ATQ de l’équipement × 1,5 % × Augmentation de l’ATQ.",
+  "Attack Bonus is added before Attack Increase, so each point counts a little more than one point of Attack.": "L’ATQ supplémentaire s’ajoute avant l’Augmentation de l’ATQ : chaque point compte un peu plus qu’un point d’ATQ.",
+  "Critical Hit, Accuracy and Defense work as on the Ariel board.": "CRIT, Précision et DÉF fonctionnent comme sur le plateau d’Ariel.",
+  "Endurance: that share of the boss’s hits lose half their damage. Restoration: that share of the hits give 20% of their damage back as HP. Both come from one player’s tests.": "Blindage : cette part des coups du boss perd la moitié de ses DGT. Restauration : cette part des coups rend 20 % de leurs DGT en PV. Les deux viennent des tests d’un joueur.",
+  "HP increase multiplies all your HP; HP adds 100 to it.": "L’Augmentation des PV multiplie tous vos PV ; PV en ajoute 100.",
+  "Block, Critical Hit Resist, Weapon Damage Tolerance and the two Penetrations count for nothing here: bosses do not crit, their hits carry no weapon, and no boss Accuracy or Endurance has been measured.": "Blocage, RÉS aux CRIT, Tolérance aux DGT d’arme et les deux Perforations ne comptent pas ici : les boss ne font pas de CRIT, leurs coups ne portent pas d’arme, et ni la Précision ni le Blindage d’un boss n’ont été mesurés.",
+  "Worth nothing against bosses": "Ne vaut rien contre les boss",
+  "3 × {inc} Attack Increase ÷ {n} Attack": "3 × {inc} Augmentation de l’ATQ ÷ {n} ATQ",
+  "{gear} gear Attack × 1.5% × {inc} ÷ {n} Attack": "{gear} ATQ d’équipement × 1,5 % × {inc} ÷ {n} ATQ",
+  "1% of {n} HP": "1 % de {n} PV",
+  "1% of hits lose {x}, out of {luck} of the damage you take now": "1 % des coups perdent {x}, sur {luck} des DGT que vous subissez maintenant",
+  "1% of hits give {x} back, out of {luck} of the damage you take now": "1 % des coups rendent {x}, sur {luck} des DGT que vous subissez maintenant",
+  "{a} + ({gear} gear Attack × {w} Weapon Damage Boost + {n} Attack Bonus) × {inc} Attack Increase, from nodes": "{a} + ({gear} ATQ d’équipement × {w} Boost de DGT arme + {n} ATQ supplémentaire) × {inc} Augmentation de l’ATQ, des nœuds",
   // --- page head and settings ---
   'Ariel board route planner': 'Planificateur du plateau d’Ariel',
   'Ariel board route planner.': 'Planificateur du plateau d’Ariel.',
@@ -142,6 +177,10 @@ const FR = {
   'Crit chance cap %': 'Plafond de chance de critique %',
   'Crit chance % per Critical Hit point, unmeasured encounters': 'Chance de critique % par point de CRIT, combats non mesurés',
   'Blocked chance % per Accuracy point short': 'Chance d’être bloqué % par point de Précision manquant',
+  'Blocked chance cap %': 'Plafond de la chance d’être bloqué %',
+  'Block chance cap % (66 for Clerics and Templars)': 'Plafond de la chance de blocage % (66 pour les Clercs et les Templiers)',
+  'Attack Increase multiplies the Attack Bonus of the nodes.': 'L’augmentation de l’ATQ multiplie l’ATQ supplémentaire des nœuds.',
+  'Each point × {inc} Attack Increase ÷ {n} Attack': 'Chaque point × {inc} d’augmentation de l’ATQ ÷ {n} ATQ',
   'Damage lost on a blocked hit %': 'Dégâts perdus sur un coup bloqué %',
   'Boss crit damage resist %': 'Résistance du boss aux dégâts critiques %',
   'Boss Defense (one measurement: 6,400)': 'DÉF du boss (une seule mesure : 6 400)',
@@ -220,8 +259,8 @@ Object.assign(FR, {
   'PvP Damage Tolerance': 'Tolérance aux DGT JcJ', 'PvP Critical Hit': 'CRIT JcJ', 'PvP Critical Hit Resist': 'RÉS CRIT JcJ',
   'Status Effect Chance': 'Taux altération état', 'Status Effect Resist': 'RÉS aux altérations d’état',
   // page
-  'Plan the best route through the AION 2 Daevanion boards, Ariel for PvE and Azphel for PvP, see the numbers behind it, and compare boards side by side.':
-    'Trouvez le meilleur chemin sur les plateaux Daevanion d’AION 2, Ariel pour le JcE et Azphel pour le JcJ, voyez les calculs derrière, et comparez deux plateaux côte à côte.',
+  'Plan the best route through the AION 2 Daevanion boards, Ariel for PvE, Azphel for PvP and Marchutan, see the numbers behind it, and compare boards side by side.':
+    'Trouvez le meilleur chemin sur les plateaux Daevanion d’AION 2, Ariel pour le JcE, Azphel pour le JcJ et Marchutan, voyez les calculs derrière, et comparez deux plateaux côte à côte.',
   'Daevanion board': 'Plateau Daevanion',
   'Column, row': 'Colonne, ligne', 'Damage and effective HP are the running gain after each step.': 'Les dégâts et les PV effectifs sont le gain cumulé après chaque étape.',
   'Setup.': 'Réglages.', 'Node types.': 'Types de nœuds.', 'Click a type or a family to colour its nodes on the board.': 'Cliquez sur un type ou une famille pour colorer ses nœuds sur le plateau.',
@@ -299,13 +338,13 @@ Object.assign(FR, {
   'PvP Attack is added after Attack Increase, so each point is worth 1 ÷ your Attack once their Defense is off.': 'L’ATQ JcJ s’ajoute après l’Augmentation de l’ATQ : chaque point vaut donc 1 ÷ votre ATQ, une fois sa DÉF retirée.',
   'Damage Boost and PvP Damage Boost add into one bucket, and the target’s Damage Tolerance and PvP Damage Tolerance come off it. The less is left, the more each point is worth.':
     'Le Boost de DGT et le Boost de DGT JcJ s’additionnent dans un seul multiplicateur, dont on retire la Tolérance aux DGT et la Tolérance aux DGT JcJ de la cible. Moins il en reste, plus chaque point rapporte.',
-  'Defense takes a flat share of its value off every hit. In PvP that share is smaller than the 10% of PvE; sources give 1%, 5% or 10%, and the planner uses 5% unless you change it.':
-    'La DÉF retire à chaque coup une part fixe de sa valeur. En JcJ cette part est plus faible que les 10 % du JcE ; les sources donnent 1 %, 5 % ou 10 %, et le planificateur utilise 5 % sauf si vous le changez.',
-  'A crit starts at 1.25× in PvP, not 1.5×. Crit chance tops out near 50%, and each 100 Critical Hit Resist on the target takes about 6 points off.':
-    'Un critique commence à 1,25× en JcJ, et non 1,5×. La chance de critique plafonne vers 50 %, et chaque tranche de 100 de RÉS aux CRIT de la cible en retire environ 6 points.',
-  'Evasion does nothing until it passes the attacker’s Accuracy; past that, each 100 points evade about 6% of hits, up to 30%. Accuracy over the target’s Evasion is wasted.':
-    'L’Esquive ne fait rien tant qu’elle ne dépasse pas la Précision de l’attaquant ; au-delà, chaque tranche de 100 points esquive environ 6 % des coups, jusqu’à 30 %. La Précision au-dessus de l’Esquive de la cible est perdue.',
-  'Block only helps a player with a shield.': 'Le Blocage ne sert qu’à un joueur qui porte un bouclier.',
+  'Defense takes a flat share of its value off every hit: 10%, as in PvE. Sources give 1%, 5% or 10%; change it under My stats if you trust another.':
+    'La DÉF retire à chaque coup une part fixe de sa valeur : 10 %, comme en JcE. Les sources donnent 1 %, 5 % ou 10 % ; changez-la dans Mes stats si vous en croyez une autre.',
+  'A crit starts at 1.25× in PvP, not 1.5×. Crit chance tops out at 50%, and each 100 Critical Hit Resist on the target takes 10 points off.':
+    'Un critique commence à 1,25× en JcJ, et non 1,5×. La chance de critique plafonne à 50 %, et chaque tranche de 100 de RÉS aux CRIT de la cible en retire 10 points.',
+  'Evasion does nothing until it passes the attacker’s Accuracy; past that, each 100 points evade 10% of hits, up to 30%. Accuracy over the target’s Evasion is wasted.':
+    'L’Esquive ne fait rien tant qu’elle ne dépasse pas la Précision de l’attaquant ; au-delà, chaque tranche de 100 points esquive 10 % des coups, jusqu’à 30 %. La Précision au-dessus de l’Esquive de la cible est perdue.',
+  'Block only helps a player with a shield: each 100 points over the attacker’s Accuracy block 10% of hits, up to 50% (66% for Clerics and Templars).': 'Le Blocage ne sert qu’à un joueur qui porte un bouclier : chaque tranche de 100 points au-dessus de la Précision de l’attaquant bloque 10 % des coups, jusqu’à 50 % (66 % pour les Clercs et les Templiers).',
   'Status Effect Chance and Resist decide whether stuns and the like land. They cannot be turned into damage, so they count for nothing unless you give them a value in My stats.':
     'Le Taux altération état et la RÉS aux altérations décident si les étourdissements et autres contrôles passent. On ne peut pas les convertir en dégâts : ils ne comptent donc pas, sauf si vous leur donnez une valeur dans Mes stats.',
   'The green nodes give two stats at once, one offensive and one defensive, and both are counted.': 'Les nœuds verts donnent deux stats à la fois, une offensive et une défensive, et les deux sont comptées.',
@@ -337,12 +376,12 @@ Object.assign(FR, {
   'Their hit on your board now': 'Son coup sur votre plateau actuel', 'Their hit on an empty board': 'Son coup sur un plateau vide',
   [`damage = ( [ ((Attack × Weapon Boost) + Attack Bonus) × Attack Increase
              + PvP Attack ] × skill coefficient
-           + skill flat damage − target Defense × 0.05 )
+           + skill flat damage − target Defense × 0.1 )
        × (1 + Damage Boost + PvP Boost − target Tolerance − target PvP Tolerance)
        × crit (1.25×) × double (1.5×) × front/back`]:
 `dégâts = ( [ ((ATQ × Boost d’arme) + ATQ supplémentaire) × Augmentation de l’ATQ
              + ATQ JcJ ] × coefficient de compétence
-           + dégâts fixes de compétence − DÉF de la cible × 0,05 )
+           + dégâts fixes de compétence − DÉF de la cible × 0,1 )
        × (1 + Boost de DGT + Boost JcJ − Tolérance de la cible − Tolérance JcJ de la cible)
        × critique (1,25×) × double (1,5×) × face/dos`,
 });
@@ -387,7 +426,7 @@ Object.assign(FR, {
   'Bosses do not multi-hit': 'Les boss ne font pas de multi-coups',
   '{v}% more on each crit, {p} of your hits': '{v} % de plus sur chaque critique, {p} de vos coups',
   'A skill level: not scored. Tick it under Skills to make the route reach it.': 'Un niveau de compétence : non chiffré. Cochez-le dans Compétences pour que le chemin l’atteigne.',
-  '{a} + {n} Attack Bonus from nodes': '{a} + {n} d’ATQ supplémentaire des nœuds',
+  '{a} + {n} Attack Bonus from nodes × {inc} Attack Increase': '{a} + {n} d’ATQ supplémentaire des nœuds × {inc} d’augmentation de l’ATQ',
   'Speed, cooldown and multi-hit': 'Vitesse, recharge et multi-coups',
   '{s} Combat Speed, {c} Cooldown Reduction and {m} Multi-hit Chance from nodes, at the worth you set': '{s} de VIT de combat, {c} de réduction du temps de recharge et {m} de taux multi-coups des nœuds, à la valeur que vous avez fixée',
 });
@@ -539,7 +578,7 @@ if (typeof module !== 'undefined' && require.main === module) {
   }
   // stat names, targets, comparison strategies, regions and messages from the other scripts, for both boards
   const P = require('./planner.js'), C = require('./character.js');
-  for (const id of ['ariel', 'azphel', 'class']) {
+  for (const id of ['ariel', 'azphel', 'marchutan', 'class']) {
     const B = P.make(id);
     for (const n of B.NODES) if (!n.isSkill) for (const e of n.fx) keys.add(e[0]);  // skill names: SKILLS_FR in boards.js
     if (id !== 'class') { keys.add(B.BOARD.name + ' board route planner'); keys.add(B.BOARD.name + ' board route planner.'); }

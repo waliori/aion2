@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ariel board route planner</title>
-<meta name="description" content="Plan the best route through the AION 2 Daevanion boards, Ariel for PvE and Azphel for PvP, see the numbers behind it, and compare boards side by side.">
+<meta name="description" content="Plan the best route through the AION 2 Daevanion boards, Ariel for PvE, Azphel for PvP and Marchutan, see the numbers behind it, and compare boards side by side.">
 <link rel="canonical" href="https://daevanion.walior.it/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="icon-192.png" type="image/png" sizes="192x192">
@@ -15,7 +15,7 @@
 <meta property="og:site_name" content="Daevanion planner">
 <meta property="og:url" content="https://daevanion.walior.it/">
 <meta property="og:title" content="AION 2 Daevanion board route planner">
-<meta property="og:description" content="The best route through the Ariel, Azphel and class boards for the crystals you have, checked against every possible board.">
+<meta property="og:description" content="The best route through the Ariel, Azphel, Marchutan and class boards for the crystals you have, checked against every possible board.">
 <meta property="og:image" content="https://daevanion.walior.it/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -23,7 +23,7 @@
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="fr_FR">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json" id="ld">{"@context":"https://schema.org","@type":"WebApplication","name":"Daevanion planner","url":"https://daevanion.walior.it/","description":"Plan the best route through the AION 2 Daevanion boards, Ariel for PvE and Azphel for PvP, see the numbers behind it, and compare boards side by side.","applicationCategory":"GameApplication","operatingSystem":"Any","inLanguage":["en","fr"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"about":{"@type":"VideoGame","name":"AION 2"}}</script>
+<script type="application/ld+json" id="ld">{"@context":"https://schema.org","@type":"WebApplication","name":"Daevanion planner","url":"https://daevanion.walior.it/","description":"Plan the best route through the AION 2 Daevanion boards, Ariel for PvE, Azphel for PvP and Marchutan, see the numbers behind it, and compare boards side by side.","applicationCategory":"GameApplication","operatingSystem":"Any","inLanguage":["en","fr"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"about":{"@type":"VideoGame","name":"AION 2"}}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600&family=Red+Hat+Text:wght@400;500&family=Red+Hat+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="planner.css">
@@ -492,7 +492,7 @@ $('board').setAttribute('aria-label', T(B.title));
 // the boards are addresses of the same page: ?board=azphel is the PvP one, ?board=zikel&class=ranger a class board
 let lastClass = P.cls; try { lastClass = lastClass || localStorage.getItem('daevanion-class') || ''; } catch (e) {}
 const go = (board, cls) => { const q = new URLSearchParams(); if (board !== 'ariel') q.set('board', board); if (cls && UI[board].classBoard) q.set('class', cls); location.search = q.toString(); };
-$('board-switch').replaceChildren(...Object.entries(UI).map(([id, u]) => {
+$('board-switch').replaceChildren(...['ariel', 'azphel', 'marchutan', 'class'].map(id => [id, UI[id]]).map(([id, u]) => {
   const b = el('button', '', T(u.label));
   b.type = 'button'; b.setAttribute('aria-pressed', id === P.id);
   b.addEventListener('click', () => { if (id !== P.id) go(id, lastClass); });
@@ -512,6 +512,8 @@ document.querySelectorAll('[data-lang]').forEach(b => {
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(STORE) || '{}'); } catch (e) {}
 if (saved.build && saved.build.boss_defense === 0) delete saved.build.boss_defense;  // 0 was the old default, before a measurement existed
+// old PvP and multi-hit defaults, replaced by the damage-formula video's figures (December 2026); values the user changed stay
+if (saved.build) for (const [k, v] of Object.entries({ crit_pct_per_point: 0.06, evade_pct_per_point: 0.06, block_pct_per_point: 0.06, defense_factor: 0.05, multihit_value: 0.5 })) if (saved.build[k] === v) delete saved.build[k];
 const state = {
   crystals: Number.isInteger(saved.crystals) ? Math.min(MAX, saved.crystals) : P.BOARD.pool || 30,  // all your crystals; the class boards start at their full pool
   sub: saved.sub >= 0 && saved.sub < P.STARTS.length ? saved.sub : 0,  // which of the four class boards is on screen
@@ -967,7 +969,7 @@ function render() {
     gainRow(T('Damage gained from the board'), sA[0], sB[0], 'major'),
   ]);
   // one hit on you, step by step
-  const taken = P.model.taken, kA = taken(tA, b, t), kB = taken(tB, b, t), hpOf = s => b.hp + (s.HP || 0);
+  const taken = P.model.taken, kA = taken(tA, b, t), kB = taken(tB, b, t), hpOf = s => (P.model.hpOf ? P.model.hpOf(s, b) : b.hp + (s.HP || 0));
   const num = (name, x, y, fmt, sense, cls) => ({ cls, cells: [name, [fmt(x), 'num'], [fmt(y), 'num'], diff(x, y, fmt, sense)] });
   rows('cmp-taken', [
     num(T('Hit before your Defense'), kA.hit ?? kA.attack, kB.hit ?? kB.attack, int, 0),
